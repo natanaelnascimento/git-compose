@@ -1,0 +1,61 @@
+# Arquitetura
+
+## Direção aceita
+
+Monólito modular em Go, local-first e com servidor opcional. Composition Core concentra domínio e casos de uso; adaptadores lidam com Git CLI, configuração, armazenamento, HTTP e provedores. CLI, servidor e runner compartilham a mesma semântica.
+
+```mermaid
+flowchart TB
+  CLI[CLI local] --> CORE[Composition Core em Go]
+  RUNNER[Execução finita em CI/CD] --> CORE
+  WEB[React + TypeScript / Vite] --> HTTP[API Go opcional]
+  HTTP --> CORE
+  WORKER[Reconciliador / workers opcionais] --> CORE
+  CORE --> GIT[Adaptador Git CLI]
+  CORE --> STORE[Portas de estado e configuração]
+  CORE --> PROVIDER[Porta opcional de metadados]
+  GIT --> REMOTE[Git remoto: definições, revisões e publicação]
+  STORE --> LOCAL[YAML + estado/cache local]
+  STORE --> PG[PostgreSQL no servidor]
+  PROVIDER --> GL[GitLab Self-Managed opcional]
+```
+
+O diagrama representa dependências lógicas. O Core define as necessidades; não importa bibliotecas de HTTP, SQL ou clientes de GitLab. O adaptador Git executa o processo externo com argumentos separados e interpreta seus resultados. Cobra para CLI e Chi para HTTP são opções em avaliação, não escolhas já instaladas.
+
+## Limites dos módulos propostos
+
+| Responsabilidade | Conteúdo | Não deve conhecer |
+| --- | --- | --- |
+| Composition Core | Definição, snapshot, etapas, conflitos, elegibilidade, revisão e promoção | HTTP, GitLab, PostgreSQL, React, flags de framework |
+| Casos de uso | Resolver entradas, compor, reconciliar, preservar, validar resolução e promover | Detalhes de transporte e schema de banco |
+| Adaptador Git | Refs exatas, objetos, merges, ancestralidade, workspaces, fetch e pushes com CAS | Regras de UI ou pipeline de deploy |
+| Estado local | Configuração de instalação, cache e execuções locais | Autoridade sobre definições compartilhadas |
+| Servidor | API, agendamento, controle de acesso, workers e projeções SQL | Uma semântica de composição própria |
+| Adaptador GitLab | Metadados MR, webhooks e capacidades do provedor | Alteração da verdade Git com base apenas em evento |
+| Frontend | Inspeção, edição, conflitos e promoção | Execução direta de comandos Git ou inferência de publicação por cache |
+
+Começar com pacotes pequenos guiados pelo primeiro caso de uso. Não criar uma interface para cada função ou transportar padrões de aplicações Java para Go. A [estrutura planejada](../development/repository-structure.md) é uma direção, não um gerador de scaffolding.
+
+## Fonte da verdade e persistência
+
+O remoto de coordenação é a autoridade compartilhada das definições e revisões; a branch de destino é a evidência do resultado efetivamente publicado. A localização concreta dos metadados no Git será decidida em D-02. O PostgreSQL guarda filas, tentativas, índices e projeções, não uma definição editável independente. Cache offline é explicitamente antigo; publicar exige reconciliação online.
+
+Na máquina local, YAML pode registrar catálogo de remotos, caminhos, políticas de instalação e referência à coordenação. Estado mínimo em arquivos vem antes de adotar SQLite. Segredos são referências a mecanismos de credenciais, nunca conteúdo compartilhado. No servidor, PostgreSQL não substitui a necessidade de preservar objetos e refs Git.
+
+Uma execução fixa a versão da definição e um vetor de SHAs observados. `git ls-remote` informa pontas; fetch fornece objetos. Uma corrida entre observar e buscar exige verificar os objetos obtidos e repetir a captura de forma limitada, ou relatar erro de snapshot. Git não oferece uma transação de leitura entre branches independentes: não prometer um instante global único.
+
+## Reconciliação e concorrência
+
+Reconciliar é comparar a definição e seus SHAs com o último snapshot conhecido. Polling local/servidor usa intervalo configurável, backoff, jitter e agrupamento de consultas por remoto. Uma falha de rede não prova exclusão de branch. Webhook é apenas um sinal para antecipar essa mesma reconciliação.
+
+Execuções paralelas usam workspaces próprios. Um cache de objetos compartilhado precisa serializar mutações locais ou ser adiado em favor de clones isolados. Locks locais ou de PostgreSQL reduzem colisões em uma instalação, mas não coordenam outras máquinas. A proteção final de escrita está no remoto via CAS; geração/ID de execução impede um worker atrasado de promover trabalho obsoleto.
+
+O protocolo entre atualização de definição, preservação e publicação ainda precisa resolver falhas parciais e validar a elegibilidade no momento da escrita. D-03 exige definir atomicidade/capacidades do remoto antes de publicar; uma releitura seguida de push não torna essas múltiplas refs atomicamente consistentes.
+
+## Modos de operação
+
+- **Local:** CLI + Git + configuração/cache local; sem PostgreSQL. Modo web local, depois, pode servir o mesmo frontend pelo executável Go, com acesso por loopback e proteção de sessão/origem a definir.
+- **Runner:** execução finita, com credenciais fornecidas pelo CI e o mesmo protocolo de coordenação. Não depende de servidor próprio.
+- **Central:** API e workers no mesmo app Go, PostgreSQL em segundo container, frontend estático servido pelo app. Sem Redis, broker ou worker separado no MVP.
+
+O [ADR-0001](adr/0001-local-first.md) explica os trade-offs. Startup e operação de cada modo estão em [deployment](../deployment/local.md).
