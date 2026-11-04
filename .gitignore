@@ -1,0 +1,22 @@
+# Configuração e credenciais locais; exemplos continuam versionados.
+.env
+.env.*
+!.env.example
+!*.env.example
+*.local.yaml
+*.local.yml
+!.local.example.yaml
+!*.local.example.yaml
+
+# Estado operacional, clones e workspaces nunca pertencem ao código-fonte.
+/.git-compose/
+/data/
+/workspaces/
+/bin/
+/dist/
+/coverage/
+coverage.out
+node_modules/
+*.log
+.DS_Store
+__pycache__/

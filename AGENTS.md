@@ -1,0 +1,33 @@
+# Orientações para agentes
+
+## Contexto e escopo
+
+Git Compose é um gerenciador de composições de branches para homologação. Leia o [README](README.md), os [requisitos](docs/product/requirements.md) e os documentos relevantes à tarefa. Esta etapa contém documentação e estrutura; não inicie funcionalidades, escolha de dependências ou geração de aplicações sem que a tarefa peça esse incremento.
+
+Os ADRs aceitos registram decisões estabelecidas. Propostas e [pendências](docs/architecture/pending-decisions.md) não são contratos implementados. Quando uma tarefa exigir resolver uma pendência, explicite a escolha e atualize os documentos afetados; não transforme sugestões em decisões silenciosamente.
+
+## Invariantes que orientam implementação e revisão
+
+- Uma composição usa um repositório, uma base explícita e fontes ordenadas. A instalação pode ter vários repositórios.
+- Capture SHAs e fixe o snapshot da execução; recomece da base para cada candidata. Merge convencional `--no-ff`; não faça rebase, squash ou push nas fontes.
+- Mantenha o Composition Core em Go independente de HTTP, GitLab, PostgreSQL e frameworks. CLI, servidor e runner reutilizam os mesmos casos de uso por adaptadores.
+- CLI local não depende do servidor, Docker ou PostgreSQL. Persistência local mínima vem antes de adicionar SQLite.
+- Git remoto é autoridade compartilhada para definições e revisões. Cache e banco não podem publicar estado divergente.
+- Candidata e revisão publicada são distintas. Falha, conflito ou atualização de fonte não muda a branch publicada até a promoção.
+- Não sobrescreva branches não gerenciadas. Um prefixo de nome não comprova propriedade. Atualizações gerenciadas usam CAS com SHA esperado explícito; uma divergência exige reconciliação, nunca repetição cega com `--force`.
+- Preserve objetos e metadados das revisões em refs duráveis; tags são mutáveis em Git e precisam de proteção no remoto. Não prometa imutabilidade absoluta ou commit SHA idêntico em reconstruções.
+- Branch ausente não significa branch integrada. Preserve o snapshot e sinalize a situação; não remova fontes silenciosamente.
+- Workspaces isolados por execução. Não use o checkout de trabalho do usuário para merges, resets ou limpeza.
+- O produto não executa builds, deploys, hooks ou scripts das aplicações homologadas.
+
+## Convenções de trabalho
+
+Use português na documentação inicial e identificadores de código em inglês. Prefira mudanças pequenas, monólito modular e interfaces Go criadas onde são consumidas; evite camadas e abstrações sem uso demonstrado. Não adicione `go.mod`, `package.json`, imagens de aplicação ou pipelines fictícios nesta fundação.
+
+Ao escrever exemplos, marque contratos propostos e use domínios reservados e referências sem credenciais. Respeite argumentos Git como dados: não concatene nomes de branches em shell. Valide refs, limite destinos graváveis e mantenha credenciais fora de definições e logs. Não instale skills externas sem verificar origem, revisão, licença, scripts e compatibilidade com a stack.
+
+## Validação proporcional
+
+Para documentação, confira links locais, consistência entre requisitos e ADRs, sintaxe YAML e ausência de promessas de funcionalidades disponíveis. Não escreva testes de texto que apenas reproduzam a redação dos documentos. Para código futuro, siga a [estratégia de testes](docs/development/testing.md) e rode verificações adequadas ao incremento; informe o que passou e o que não pôde ser executado. Não anuncie `go test`, build ou testes web como disponíveis antes de existirem.
+
+As skills próprias em [.agents/skills](.agents/skills) tratam de [testes Git](.agents/skills/git-composition-testing/SKILL.md), [revisão de arquitetura](.agents/skills/architecture-review/SKILL.md) e [design](.agents/skills/git-compose-design-system/SKILL.md). Use-as quando a tarefa se aplicar. Elas não autorizam publicação externa nem ampliam o escopo da tarefa.

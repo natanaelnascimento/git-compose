@@ -1,0 +1,15 @@
+# Roadmap incremental
+
+As etapas indicam dependências, não datas ou compromisso de entrega. Os critérios detalhados estão nos [requisitos](requirements.md).
+
+| Etapa | Entrega | Critério de saída |
+| --- | --- | --- |
+| 0 — Fundação, atual | Documentação, ADRs, exemplos conceituais, critérios de aceite e skills próprias | Decisões aceitas e pendências explícitas; nenhum recurso anunciado como implementado |
+| 1 — Primeira composição local | CLI em Go resolve SHAs, compõe em workspace isolado e relata sucesso/conflito | Sem PostgreSQL, servidor ou escrita remota; testes Git reais cobrem os casos de [first-increment.md](../development/first-increment.md) |
+| 2 — Revisões e colaboração | Definições e revisões no remoto, refs duráveis, retomada de resolução e publicação com CAS | D-02, D-03, D-04 e D-06 resolvidas; duas instalações competem sem sobrescrita; recuperação de falha parcial testada |
+| 3 — Reconciliação local e runner | Polling, mudanças de histórico, exclusões, política automática e execução CI/CD | Eventos repetidos são idempotentes; exclusão ambígua bloqueia automação; execução finita não cria daemon no runner |
+| 4 — Servidor opcional | API/workers Go, PostgreSQL, adaptador GitLab Self-Managed, webhooks opcionais e Docker Compose | CLI continua independente; projeções recuperáveis do Git; autenticação, backups e startup definidos em D-05, D-08 e D-09 |
+| 5 — Interface web | React + TypeScript/Vite com identidade própria e fluxos de inspeção e promoção | Estados reais, acessibilidade e testes web; frontend servido pelo app; considerar modo web local pelo executável Go |
+| Depois do MVP | Bundles/releases multi-repositório, possível `git rerere` e otimizações demonstradas | Novos requisitos e ADRs; sem alterar implicitamente a semântica das revisões existentes |
+
+A operação manual vem antes da automática para validar o contrato de promoção. A fase de servidor não é pré-requisito para adoção local nem para o runner. Cobra, Chi e SQLite permanecem opções, avaliadas quando existir uma necessidade concreta.

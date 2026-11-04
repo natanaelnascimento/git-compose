@@ -1,0 +1,49 @@
+# Estratégia de testes
+
+**Estado atual:** matriz e critérios documentados; ainda não existem testes executáveis ou comandos de build. Os testes abaixo verificam o Git Compose, não os builds ou testes de negócio dos sistemas compostos.
+
+## Abordagem
+
+Testes de domínio verificam validação, ordem, estados e elegibilidade sem HTTP, banco ou provedor. Testes de integração usam Git real, repositórios bare temporários e clones independentes. Simular processos pode ajudar a produzir falhas de I/O/cancelamento, mas não substitui validar ancestralidade, pais, árvores e comportamento de refs com Git.
+
+Fixtures são criadas pelo teste em diretórios temporários, com identidade, datas e configuração controladas. Evitar depender de branch padrão global, locale, hooks, assinatura de commits, helpers, merge drivers ou filtros externos da máquina. Não gravar tokens em fixtures, não consultar serviços reais e não executar scripts dos projetos de teste.
+
+## Matriz mínima
+
+| Caso | Resultado observável | Etapa / requisitos |
+| --- | --- | --- |
+| Base e duas fontes independentes | Árvore contém as duas mudanças; pais dos merges seguem a ordem, fontes intocadas | 1 / R-03, R-06, R-07 |
+| Fonte fast-forward e fonte ancestral | Primeira cria merge `--no-ff`; segunda registra sem mudança | 1 / R-07 |
+| Ordem invertida | Etapas e pais mudam conforme definição; não ordenar fontes por nome/SHA | 1 / R-02, R-06 |
+| Atualização de fonte/base e remoção de fonte da definição | Reconstrução parte da nova base; mudança removida não fica por reuso da publicação | 1–2 / R-06, R-16 |
+| Conflito na segunda fonte | Parar nela, preservar último resultado válido, listar caminhos corretamente e não aplicar a terceira | 1 / R-09 |
+| Catálogo com dois remotos | Cada composição usa apenas seu repositório; entrada multi-repositório é recusada | 1 / R-01, R-02 |
+| Refs inválidas/duplicadas, base nas fontes, opção injetada, nome com caracteres especiais | Validação coerente; argumentos não viram shell; caminhos de conflito não são truncados | 1 / R-02, R-31 |
+| Snapshot muda durante consulta/fetch ou objeto deixa de estar disponível | Capturar novamente com limite ou falhar; não usar SHA diferente silenciosamente | 1 / R-03 |
+| Falha de acesso vs branch ausente; histórico não relacionado | Diagnósticos distintos, nenhuma publicação ou fusão implícita de históricos | 1 / R-09, R-14 |
+| Execuções concorrentes e cancelamento | Worktrees/índices isolados, nenhum arquivo do usuário alterado, processos encerrados | 1 / R-08 |
+| Hooks e drivers/filtros de merge externos configurados | Nenhum script do projeto/máquina é executado; comportamento suportado ou falha explícita | 1 / R-31 |
+| Resolução válida e resolução de snapshot antigo | Merge correto retoma terceira fonte; pais, fonte, ordem ou definição incompatíveis são recusados | 2 / R-10, R-11 |
+| Preservação e limpeza local após excluir fontes | Remoto ainda fornece objetos e metadados; revisão restaurável com tree SHA conhecido | 2 / R-15, R-22 |
+| Duas instalações editam definição na mesma versão | CAS aceita uma; outra não perde alteração sem reconciliação | 2 / R-04, R-19 |
+| Dois clientes criam ou promovem no mesmo destino | No máximo um vence para a versão esperada; perdedor não usa força cega; branch alheia recusada | 2 / R-17, R-19, R-20 |
+| Definição muda entre validar e promover | Protocolo D-03 impede promover candidata obsoleta; teste controlado força a corrida | 2 / R-16, R-19 |
+| Preservação parcial, push recusado, resposta perdida após sucesso | Publicação anterior preservada ou sucesso reconciliado; retentativa idempotente, refs de revisão nunca movidas | 2 / R-21 |
+| Rebase/force push e objetos antigos indisponíveis | Divergência classificada quando provável por ancestralidade; falta de evidência é inconclusiva | 3 / R-12 |
+| Fonte excluída integrada por merge, squash/rebase ou sem evidência | Ancestralidade/metadados correlacionados distinguem integração de ausência; preservar e bloquear quando ambíguo | 3–4 / R-13, R-14 |
+| Polling sem mudanças, backoff e eventos repetidos/fora de ordem | Não duplicar candidata/publicação; evento só antecipa reconciliação | 3–4 / R-24, R-25 |
+| Runner e servidor usam as mesmas entradas | Invariantes do Core preservados; banco não vira autoridade concorrente | 3–4 / R-26, R-27 |
+| Restart, migração, DB indisponível e recuperação | Contrato de startup definido em D-08; jobs retomam com fencing/CAS e sem publicação duplicada | 4 / R-21, R-27, R-28 |
+| UI vazia, conflito, revisão antiga, offline, CAS perdido e promoção | Texto/ações corretos, foco/teclado e estados acessíveis; e2e do fluxo crítico com API controlada | 5 / R-30 |
+
+## Verificar objetos, não apenas códigos de saída
+
+Inspecionar pais e árvores com ferramentas Git; comparar refs antes/depois, incluindo remoto e checkout do usuário. Uma saída zero não prova que a composição aplicou as fontes na ordem certa. Validar que base, fontes e resultado preservados correspondem ao relatório.
+
+Commit SHA idêntico só deve ser exigido em fixture que controla todos os metadados relevantes. Em testes de conteúdo, comparar árvore/arquivos esperados; em recuperação de revisão, exigir os objetos originais. Não assumir um único algoritmo de hash na modelagem.
+
+## Ferramentas e execução futura
+
+Preferir a biblioteca de testes padrão Go no primeiro incremento. Quando existir módulo Go, documentar e executar testes de domínio/integração e detecção de corrida onde apropriada. Frontend poderá avaliar Vitest/Testing Library e Playwright quando houver interface; nenhuma ferramenta web está instalada por esta fundação.
+
+CAS em remote bare testa o protocolo Git básico. Proteções de tags, permissão de força e atomicidade devem receber testes de contrato num provedor de teste antes da liberação da integração. Testes locais não comprovam a configuração do GitLab de cada instalação.
