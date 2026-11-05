@@ -1,6 +1,6 @@
 # Execução em CI/CD e pipelines existentes
 
-**Planejado:** ainda não existe comando de runner ou pipeline de produto. Não há `.gitlab-ci.yml` na raiz porque esta fundação não possui aplicação para construir ou executar.
+**Planejado:** ainda não existe comando de runner de reconciliação/publicação ou pipeline de produto. A CLI local já pode executar composição finita com relatório dentro de um job, usando o [comando atual](local.md), sem publicar refs. Não há `.gitlab-ci.yml` pronto na raiz; os contratos de runner e integração abaixo pertencem às próximas etapas.
 
 ## Rodar Git Compose num runner
 

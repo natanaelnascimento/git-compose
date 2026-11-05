@@ -1,26 +1,76 @@
-# Operação local planejada
+# CLI local
 
-**Ainda não disponível:** não existe binário ou comando instalável nesta fundação. O objetivo imediato de implementação está em [first-increment.md](../development/first-increment.md).
+Disponível: composição manual e relatório local. Requisitos: Git 2.39+ e binário construído com Go 1.26+. Alvos iniciais Linux/macOS; testes executados em Linux. Não exige servidor, PostgreSQL, Docker, token de API GitLab ou túnel. Windows ainda é recusado por falta do contrato de cancelamento de processos.
 
-## Dependências e configuração
+## Construir e executar
 
-O uso local terá um executável Go e Git CLI instalado, com acesso ao remoto por credenciais existentes do Git. Não exige PostgreSQL, servidor, Docker, token de API GitLab ou túnel para localhost. As versões mínimas serão definidas no primeiro código; Go será necessário para construir a partir da fonte, não para executar um binário já distribuído.
+```sh
+mkdir -p bin
+go build -o bin/git-compose ./cmd/git-compose
+./bin/git-compose compose --config installation.local.yaml --definition composition.local.yaml
+```
 
-Configuração YAML local identifica vários repositórios, diretórios gerenciados e opções da instalação. A composição referencia um único repositório. Definições e revisões compartilhadas serão lidas do Git remoto de coordenação; exemplos locais nesta fundação não substituem esse contrato futuro.
+Use os [exemplos](../../examples/README.md) como ponto de partida. `--help` e `compose --help` descrevem as opções. Flags vêm após `compose`; argumentos posicionais extras são recusados.
 
-Ver [exemplos](../../examples/README.md). Credenciais não são copiadas para arquivos compartilhados nem incluídas em relatórios. SQLite pode ser avaliado para cache/estado, sem torná-lo requisito antes de haver necessidade.
+| Opção | Comportamento |
+| --- | --- |
+| `--config caminho` | Obrigatória; catálogo YAML da instalação |
+| `--definition caminho` | Obrigatória; definição YAML da composição |
+| `--format text ou json` | Formato de stdout; padrão `text` |
+| `--report caminho` | Cópia JSON adicional; diretório deve existir e arquivo deve ser novo |
+| `--keep-workspace always, on-failure ou never` | Retenção do repositório da execução; padrão `always` |
+| `--timeout duração` | Limite das operações Git, positivo; padrão `5m` |
 
-## Startup e execução propostos
+O relatório padrão é salvo em `<stateDirectory>/runs/<id>/report.json` após uma execução iniciada, se o filesystem permitir. Entrada inválida é recusada antes de criar a execução. O relatório adicional é opcional e nenhum relatório sobrescreve arquivos existentes. Mensagens de validação vão para stderr; stdout JSON contém somente o relatório quando uma execução é iniciada.
 
-1. Ler/validar configuração e definição; conferir Git disponível, caminhos gerenciados e permissões locais.
-2. Confirmar identidade do remoto e resolver refs/objetos sem alterar checkout do usuário.
-3. Criar workspace exclusivo e compor o snapshot fixo.
-4. Entregar relatório e conservar ou limpar workspace conforme política explícita.
+| Código de saída | Significado |
+| --- | --- |
+| 0 | Candidata pronta, relatório emitido |
+| 1 | Conflito; fontes posteriores não aplicadas |
+| 2 | Entrada, YAML, flags ou destino adicional de relatório inválido |
+| 3 | Falha operacional, branch ausente, timeout, escrita de relatório ou limpeza recusada |
+| 130 | Interrupção/cancelamento; processos Git e seus filhos são encerrados |
 
-Falhas de rede, acesso ou disco interrompem a execução com diagnóstico; não fazem fallback para outra branch ou publicação. Um relatório obtido offline deve identificar a origem/idade do snapshot. Cancelamento encerra processos filhos e respeita os limites do workspace.
+Falha ao salvar a cópia adicional ou escrever stdout também retorna 3, mesmo que a composição tenha terminado. Um relatório `ready` comprova a composição Git, não testes de negócio ou publicação.
 
-## Operação posterior
+## Contrato YAML v1
 
-Polling configurável reconcilia base/fontes e definições, com backoff em erros; não precisa receber webhooks. Se existir modo de acompanhamento contínuo, o usuário pode pará-lo sem perder revisões já preservadas. Execuções manuais/automáticas utilizam o mesmo protocolo de publicação com CAS.
+Catálogo: `schemaVersion: 1`, `repositories` não vazio com pares `id`/`remote`, e `stateDirectory` opcional (padrão `.git-compose`). IDs são únicos, têm 1–100 caracteres ASCII, começam com letra/número e continuam com letras, números, ponto, hífen ou sublinhado.
 
-Uma interface web local poderá ser servida pelo executável Go com os ativos do frontend. Bind em loopback, sessão, origem/CSRF, abertura do navegador e ciclo de vida são decisões de D-09; não expor uma API local de escrita sem esse contrato. Isso não é pré-requisito da CLI.
+Definição: `schemaVersion: 1`, `id`, `repository` presente no catálogo, `base` e `sources` com ao menos uma fonte. Branches são nomes curtos, sem `refs/heads/`, expressões de revisão, duplicatas ou base repetida nas fontes. `HEAD`, `@` e nomes começando com opção são recusados. Campos desconhecidos, chaves duplicadas, tipos incorretos, mais de um documento e arquivos acima de 1 MiB são recusados. Políticas, destino de publicação e polling não pertencem a este schema.
+
+Remotos aceitos: caminhos locais, `file:///caminho/absoluto`, HTTP(S), SSH e `usuário@host:caminho`. Caminhos locais relativos e `stateDirectory` são resolvidos em relação ao arquivo de configuração, nunca ao cwd da execução. Caminhos de flags são relativos ao cwd. Não há expansão de `~`. URLs HTTP(S) com userinfo, senhas SSH, query, fragmento, caracteres de controle e helpers de transporte arbitrários são recusados.
+
+## Execução e relatório
+
+Cada execução recebe ID aleatório de 128 bits e um repositório independente. Resolve refs exatas com `ls-remote`, busca branches em refs locais exclusivas e compara os SHAs obtidos aos observados. Se mudarem entre consulta e fetch, recaptura tudo, com limite de três tentativas; não substitui silenciosamente um SHA. O snapshot é um vetor de observações verificadas, não uma transação global entre branches.
+
+O repositório detecta SHA-1/SHA-256 a partir das refs observadas. A candidata começa no SHA da base e aplica fontes capturadas com estratégia `ort` e `--no-ff`. Fonte já ancestral gera etapa `unchanged`. Histórico não relacionado é recusado. Na primeira falha/conflito, não aplica fontes posteriores.
+
+`report.json` v1 registra ID, estado, snapshot ordenado, digest SHA-256 da definição local, versão do Git, formato dos objetos, estratégia/opções, identidade/data dos commits, etapas, último commit válido e commit/tree finais quando prontos. O remoto e as credenciais não são incluídos. Em conflito, registra posição, SHA e caminhos completos, inclusive espaços, tabs e quebras de linha. A saída legível apresenta caminhos entre aspas.
+
+Estados finais: `ready`, `awaiting_resolution`, `blocked` (branch comprovadamente ausente), `failed` e `cancelled`. Erro de rede/acesso não é classificado como exclusão. Mensagens de erro Git são resumidas sem stderr bruto, que pode conter credenciais. Diferenças de identidade/data, versão do Git e atributos podem mudar o commit/resultado em outras reconstruções; o relatório não promete mesmo SHA universalmente.
+
+## Inspeção e retenção
+
+O estado usa marcador `.git-compose-state-v1/`, e cada execução cria `runs/<id>/repository/`. Um diretório existente não vazio sem marcador é recusado. Estado, relatórios e workspaces não podem atravessar symlinks. Diretórios de estado e execução criados pela CLI são privados (0700); relatórios são 0600.
+
+O padrão `always` conserva o repositório tanto no sucesso quanto no erro. `on-failure` remove somente o repositório de uma execução `ready`; `never` o remove em todos os resultados. Relatórios e o diretório da execução permanecem. Não há GC automático, limite de disco, backup ou comando de limpeza global.
+
+Com o caminho informado pelo relatório, é possível inspecionar usando Git:
+
+```sh
+git -C /caminho/do/workspace log --oneline --graph --all
+git -C /caminho/do/workspace status
+git -C /caminho/do/workspace show HEAD
+```
+
+Um workspace conflitante mantém índice e arquivos não mesclados, mas a CLI ainda não retoma resolução. Se remover o repositório, o relatório isolado não recupera seus objetos; isto não equivale à preservação remota de revisões da etapa 2. Quando não precisar mais de uma execução, seu diretório individual pode ser removido manualmente.
+
+## Configuração controlada e autenticação
+
+Hooks, fsmonitor, assinaturas, atributos globais, drivers/filtros externos, submódulos recursivos e manutenção automática não são herdados. O checkout do usuário nunca é reutilizado. Atributos versionados continuam dados da composição; drivers/filtros externos não são executados. Projetos que dependem deles podem produzir conflito/comportamento diferente da máquina do desenvolvedor; LFS não baixa conteúdos, submódulos permanecem gitlinks. Inspecione o relatório/árvore antes de utilizar o resultado.
+
+Somente configurações `credential.*` e `http.*` dos arquivos globais XDG/`~/.gitconfig` (incluindo includes aplicáveis fora de um checkout) são importadas para consultas/fetch. Helpers de credenciais são o mecanismo de autenticação autorizado, não scripts do projeto. Configuração de sistema e do checkout, `url.*.insteadOf`, `core.sshCommand` e variáveis `GIT_*` herdadas não são usadas. SSH utiliza o cliente padrão, ssh-agent e sua configuração SSH; proxies e certificados configurados no ambiente são preservados. Prompts interativos Git ficam desativados.
+
+Nenhuma API de provedor é chamada e nenhuma ref remota é escrita. Publicação, resolução retomável, polling, coordenação compartilhada e interface local são incrementos futuros; veja o [roadmap](../product/roadmap.md).

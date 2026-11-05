@@ -37,4 +37,4 @@ Declaração de licença não é uma revisão jurídica completa ou garantia de 
 
 ## Ordem de uso
 
-Primeiro, implementar os testes Git com a skill própria e validar as fronteiras do Core. Na fase web, usar a direção visual do projeto e avaliar uma skill de design por vez; em seguida revisar acessibilidade, estados e performance aplicável a React. Acumular skills de estilo concorrentes tende a diluir as decisões do produto.
+Na CLI, manter os testes Git com a skill própria e validar as fronteiras do Core. Na fase web, usar a direção visual do projeto e avaliar uma skill de design por vez; em seguida revisar acessibilidade, estados e performance aplicável a React. Acumular skills de estilo concorrentes tende a diluir as decisões do produto.

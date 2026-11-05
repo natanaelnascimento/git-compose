@@ -1,10 +1,12 @@
-# Exemplos conceituais
+# Exemplos da CLI local
 
-Estes arquivos ilustram a configuração planejada. **Não existe parser ou executável disponível que os consuma.** `schemaVersion: draft-1` marca o rascunho; campos, enums e validação não são API estável.
+Os YAMLs usam **schemaVersion: 1**, aceito pelo comando `git-compose compose`. Os domínios e nomes de branches são ilustrativos: ajuste antes de executar. Consulte o [contrato local](../docs/deployment/local.md).
 
-- [installation.local.example.yaml](installation.local.example.yaml): catálogo local com dois repositórios e opções de estado/polling. Não contém definições canônicas nem segredos.
-- [composition.example.yaml](composition.example.yaml): uma composição que referencia somente o repositório `financeiro`, com base separada, fontes ordenadas, publicação manual e políticas conservadoras propostas.
+- [installation.local.example.yaml](installation.local.example.yaml): catálogo de dois repositórios e diretório de estado relativo ao arquivo de configuração. Credenciais não pertencem ao YAML.
+- [composition.example.yaml](composition.example.yaml): uma composição do repositório `financeiro`, com base separada e fontes ordenadas.
 
-URLs em `example.com` são ilustrativas. IDs, nomes de branches, intervalos e caminhos não correspondem a infraestrutura real. O segundo repositório demonstra capacidade do catálogo, não uma composição multi-repositório. Campos de publicação descrevem o produto completo; a primeira CLI apenas comporá e relatará localmente.
+O segundo repositório demonstra capacidade do catálogo; cada composição usa somente um remoto. Os SHAs são capturados pelo programa, sem precisar editar a definição. Remotos locais também são aceitos e seus caminhos relativos partem da configuração.
 
-Os SHAs não aparecem na intenção editável: serão resolvidos automaticamente no snapshot de execução. Metadados de revisão incluirão SHAs de base/fontes, ordem, resultado, tree SHA e contexto da execução, como descrito no [domínio](../docs/architecture/domain-model.md). Layout remoto da definição/revisão ainda é D-02/D-06.
+O parser recusa campos desconhecidos, chaves duplicadas, documentos YAML adicionais e versões de schema diferentes. `publication`, `policies`, `polling` e `workspaceDirectory` dos antigos rascunhos `draft-1` não são aceitos; remova-os ao migrar para este primeiro contrato.
+
+O relatório local não é uma revisão compartilhada. Publicação, coordenação e políticas automáticas terão contratos próprios em etapas futuras. O template de Docker permanece apenas documental.

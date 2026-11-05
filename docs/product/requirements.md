@@ -1,6 +1,6 @@
 # Requisitos e critérios de aceite
 
-**Status:** requisitos do produto planejado. Nenhum deles está implementado nesta fundação. A coluna de etapa indica o primeiro incremento em que a capacidade será exigida; não implica que toda a etapa esteja pronta. Consulte o [roadmap](roadmap.md).
+**Status:** etapa 1 implementada para R-01, R-02, R-03, R-06 a R-09 e R-23, e partes locais de R-31/R-32. Os demais requisitos descrevem incrementos futuros. A coluna de etapa indica o primeiro incremento em que a capacidade será exigida; não implica que todo o produto esteja pronto. Consulte o [roadmap](roadmap.md) e o [escopo entregue](../development/first-increment.md).
 
 ## Catálogo e definições
 

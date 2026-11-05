@@ -1,0 +1,72 @@
+package report
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/natanaelnascimento/git-compose/internal/composition"
+	"github.com/natanaelnascimento/git-compose/internal/workspace"
+)
+
+func WriteJSON(w io.Writer, r composition.Report) error {
+	encoder := json.NewEncoder(w)
+	encoder.SetIndent("", "  ")
+	return encoder.Encode(r)
+}
+
+// Save refuses to follow symlinks or replace any existing report or user file.
+func Save(path string, r composition.Report) error {
+	if err := workspace.CheckPath(path); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return fmt.Errorf("não foi possível criar relatório; destino deve ser novo e seu diretório deve existir")
+	}
+	err = WriteJSON(f, r)
+	closeErr := f.Close()
+	if err != nil || closeErr != nil {
+		return fmt.Errorf("não foi possível concluir relatório")
+	}
+	return nil
+}
+
+func WriteText(w io.Writer, r composition.Report) error {
+	text := fmt.Sprintf("Composição %s — %s\nExecução: %s\nRepositório: %s\n", r.Composition, r.State, r.RunID, r.Repository)
+	if r.Snapshot != nil {
+		text += fmt.Sprintf("Definição: %s\nGit: %s; estratégia: %s; objetos: %s\n", r.Snapshot.DefinitionDigest, r.GitVersion, r.Strategy, r.Snapshot.ObjectFormat)
+		for _, input := range r.Snapshot.Inputs {
+			text += fmt.Sprintf("  [%d] %q %s\n", input.Position, input.Name, input.SHA)
+		}
+	}
+	for _, step := range r.Steps {
+		text += fmt.Sprintf("Etapa %d %q: %s\n", step.Input.Position, step.Input.Name, step.State)
+		for _, path := range step.Conflicts {
+			text += fmt.Sprintf("  conflito: %q\n", path)
+		}
+	}
+	if r.LastValidCommit != "" {
+		text += "Último commit válido: " + r.LastValidCommit + "\n"
+	}
+	if r.ResultCommit != "" {
+		text += "Resultado: " + r.ResultCommit + "\nÁrvore: " + r.ResultTree + "\n"
+	}
+	if r.Failure != nil {
+		text += fmt.Sprintf("Erro [%s]: %s\n", r.Failure.Code, r.Failure.Message)
+	}
+	if r.WorkspaceRetained {
+		text += fmt.Sprintf("Workspace preservado: %q\n", r.Workspace)
+	} else {
+		text += "Workspace removido ou não inicializado.\n"
+	}
+	if r.ReportPath != "" {
+		text += fmt.Sprintf("Relatório local: %q\n", r.ReportPath)
+	}
+	if r.State == "awaiting_resolution" {
+		text += "Conflito preservado para inspeção; retomada ainda não implementada.\n"
+	}
+	_, err := io.WriteString(w, text)
+	return err
+}

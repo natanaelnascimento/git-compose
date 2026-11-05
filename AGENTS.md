@@ -2,7 +2,7 @@
 
 ## Contexto e escopo
 
-Git Compose é um gerenciador de composições de branches para homologação. Leia o [README](README.md), os [requisitos](docs/product/requirements.md) e os documentos relevantes à tarefa. Esta etapa contém documentação e estrutura; não inicie funcionalidades, escolha de dependências ou geração de aplicações sem que a tarefa peça esse incremento.
+Git Compose é um gerenciador de composições de branches para homologação. Leia o [README](README.md), os [requisitos](docs/product/requirements.md) e os documentos relevantes à tarefa. A primeira CLI local está implementada; não amplie o escopo para publicação, servidor, polling ou frontend sem que a tarefa peça esse incremento.
 
 Os ADRs aceitos registram decisões estabelecidas. Propostas e [pendências](docs/architecture/pending-decisions.md) não são contratos implementados. Quando uma tarefa exigir resolver uma pendência, explicite a escolha e atualize os documentos afetados; não transforme sugestões em decisões silenciosamente.
 
@@ -22,12 +22,12 @@ Os ADRs aceitos registram decisões estabelecidas. Propostas e [pendências](doc
 
 ## Convenções de trabalho
 
-Use português na documentação inicial e identificadores de código em inglês. Prefira mudanças pequenas, monólito modular e interfaces Go criadas onde são consumidas; evite camadas e abstrações sem uso demonstrado. Não adicione `go.mod`, `package.json`, imagens de aplicação ou pipelines fictícios nesta fundação.
+Use português na documentação e identificadores de código em inglês. Prefira mudanças pequenas, monólito modular e interfaces Go criadas onde são consumidas; evite camadas e abstrações sem uso demonstrado. A CLI usa a biblioteca padrão e YAML v3; não adicione `package.json`, imagens de aplicação ou pipelines fictícios para antecipar fases futuras.
 
 Ao escrever exemplos, marque contratos propostos e use domínios reservados e referências sem credenciais. Respeite argumentos Git como dados: não concatene nomes de branches em shell. Valide refs, limite destinos graváveis e mantenha credenciais fora de definições e logs. Não instale skills externas sem verificar origem, revisão, licença, scripts e compatibilidade com a stack.
 
 ## Validação proporcional
 
-Para documentação, confira links locais, consistência entre requisitos e ADRs, sintaxe YAML e ausência de promessas de funcionalidades disponíveis. Não escreva testes de texto que apenas reproduzam a redação dos documentos. Para código futuro, siga a [estratégia de testes](docs/development/testing.md) e rode verificações adequadas ao incremento; informe o que passou e o que não pôde ser executado. Não anuncie `go test`, build ou testes web como disponíveis antes de existirem.
+Para documentação, confira links locais, consistência entre requisitos e ADRs, sintaxe YAML e distinção entre recursos atuais e planejados. Não escreva testes de texto que apenas reproduzam a redação dos documentos. Para código, siga a [estratégia de testes](docs/development/testing.md) e rode verificações adequadas ao incremento; informe o que passou e o que não pôde ser executado. Build, testes Go e vet estão disponíveis; testes web ainda não existem.
 
 As skills próprias em [.agents/skills](.agents/skills) tratam de [testes Git](.agents/skills/git-composition-testing/SKILL.md), [revisão de arquitetura](.agents/skills/architecture-review/SKILL.md) e [design](.agents/skills/git-compose-design-system/SKILL.md). Use-as quando a tarefa se aplicar. Elas não autorizam publicação externa nem ampliam o escopo da tarefa.

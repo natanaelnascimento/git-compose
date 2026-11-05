@@ -1,6 +1,6 @@
 # Contribuindo
 
-O projeto está na etapa de documentação e definição do primeiro incremento. Propostas são bem-vindas como issues ou pull requests no repositório existente; não é necessário criar outra infraestrutura para participar.
+O projeto tem a primeira CLI local implementada. Propostas são bem-vindas como issues ou pull requests no repositório existente; não é necessário criar outra infraestrutura para participar.
 
 ## Preparar uma mudança
 
@@ -9,11 +9,11 @@ O projeto está na etapa de documentação e definição do primeiro incremento.
 3. Atualize um ADR quando mudar uma decisão arquitetural. Mantenha requisitos, exemplos, critérios de aceite e documentação de uso consistentes.
 4. Na descrição do PR, explique o comportamento resultante, a validação executada e limitações relevantes. Não declare testes que ainda não existem.
 
-Nesta fundação não há etapa de build ou instalação de dependências. A estrutura futura está em [repository-structure.md](docs/development/repository-structure.md); o próximo trabalho é a [primeira CLI](docs/development/first-increment.md), não o servidor ou a interface.
+Use Go 1.26+ e Git 2.39+. Execute `go test ./...`, `go test -race ./...`, `go vet ./...` e `go build -o bin/git-compose ./cmd/git-compose`. A estrutura está em [repository-structure.md](docs/development/repository-structure.md); o escopo entregue está no [primeiro incremento](docs/development/first-increment.md). Publicação, servidor e interface exigem as próximas etapas e suas decisões pendentes.
 
 ## Verificação
 
-Alterações documentais devem ter links locais válidos, exemplos sem segredos, YAML sintaticamente válido e uma separação clara entre recursos planejados e disponíveis. Em mudanças de código futuras, use os testes descritos em [testing.md](docs/development/testing.md), com repositórios temporários para comportamento Git real.
+Alterações documentais devem ter links locais válidos, exemplos sem segredos, YAML sintaticamente válido e uma separação clara entre recursos planejados e disponíveis. Em mudanças de código, use os testes descritos em [testing.md](docs/development/testing.md), com repositórios temporários para comportamento Git real.
 
 Não use branches de projetos reais como fixtures. Não publique imagens, execute deploys ou altere proteções do remoto como parte de um teste local. Configurações locais, clones, bancos, credenciais e workspaces não devem ser versionados.
 

@@ -1,6 +1,6 @@
 # Documentação do Git Compose
 
-Documentação inicial de 4 de novembro de 2026. Descreve o produto acordado e a sequência de implementação; não representa uma versão executável.
+Documentação do produto e de sua evolução incremental. A primeira CLI local está implementada; compartilhamento, publicação, reconciliação, servidor e interface continuam planejados. Comece pelo [README](../README.md) e pelo [contrato da CLI](deployment/local.md).
 
 ## Produto
 
@@ -24,7 +24,7 @@ Documentação inicial de 4 de novembro de 2026. Descreve o produto acordado e a
 - [Princípios do design system](design/design-system.md)
 - [Contribuição](../CONTRIBUTING.md) e [orientações para agentes](../AGENTS.md)
 
-## Operação planejada
+## Operação local e modos futuros
 
 - [Uso local e startup](deployment/local.md)
 - [Servidor opcional e Docker Compose](deployment/docker.md)

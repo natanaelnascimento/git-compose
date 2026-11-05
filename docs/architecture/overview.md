@@ -2,6 +2,8 @@
 
 ## Direção aceita
 
+Implementado hoje: CLI local, validação YAML v1, captura verificada de snapshot, merges isolados e relatórios. Os demais modos, coordenação e publicação abaixo são a direção dos próximos incrementos. Veja o [ADR-0006](adr/0006-local-cli-contract.md) para as escolhas do primeiro comando.
+
 Monólito modular em Go, local-first e com servidor opcional. Composition Core concentra domínio e casos de uso; adaptadores lidam com Git CLI, configuração, armazenamento, HTTP e provedores. CLI, servidor e runner compartilham a mesma semântica.
 
 ```mermaid
@@ -20,7 +22,7 @@ flowchart TB
   PROVIDER --> GL[GitLab Self-Managed opcional]
 ```
 
-O diagrama representa dependências lógicas. O Core define as necessidades; não importa bibliotecas de HTTP, SQL ou clientes de GitLab. O adaptador Git executa o processo externo com argumentos separados e interpreta seus resultados. Cobra para CLI e Chi para HTTP são opções em avaliação, não escolhas já instaladas.
+O diagrama representa dependências lógicas. O Core define as necessidades; não importa bibliotecas de HTTP, SQL ou clientes de GitLab. O adaptador Git executa o processo externo com argumentos separados e interpreta seus resultados. CLI usa flags padrão; Chi para HTTP é uma opção futura, não instalada.
 
 ## Limites dos módulos propostos
 
