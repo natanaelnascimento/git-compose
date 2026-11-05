@@ -104,7 +104,7 @@ func (c Control) Validate() error {
 		if r.Report.Snapshot.DefinitionVersion != r.DefinitionVersion {
 			return bad()
 		}
-		if r.Report.Workspace != "" || r.Report.ReportPath != "" || r.Report.ControlVersion != "" || r.Report.WorkspaceRetained || !r.Report.Preserved || r.Report.RevisionID != id {
+		if r.Report.Workspace != "" || r.Report.ReportPath != "" || r.Report.ControlVersion != "" || r.Report.Reconciliation != nil || r.Report.WorkspaceRetained || !r.Report.Preserved || r.Report.RevisionID != id {
 			return bad()
 		}
 		if r.Definition.Version != r.DefinitionVersion || r.Definition.Definition.Validate() != nil || r.Definition.Definition.ID != r.Composition || r.Definition.Definition.Repository != c.RepositoryID || r.Report.Snapshot.DefinitionDigest != r.Definition.Definition.Digest() || r.Definition.Mode != "manual" || !writableBranch(r.Definition.Target) {
@@ -206,6 +206,7 @@ func Preserve(ctx context.Context, store Coordination, remote string, c Control,
 	}
 	// Canonical metadata never contains installation paths or local credentials.
 	r.Workspace, r.ReportPath, r.ControlVersion = "", "", ""
+	r.Reconciliation = nil
 	r.WorkspaceRetained, r.Preserved, r.RevisionID = false, true, r.RunID
 	revision := Revision{ID: r.RunID, Composition: r.Composition, DefinitionVersion: d.Version, Definition: d, ParentRevision: parent, Report: r}
 	if old, exists := c.Revisions[r.RunID]; exists {
