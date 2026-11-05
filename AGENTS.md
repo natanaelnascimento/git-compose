@@ -6,6 +6,16 @@ Git Compose é um gerenciador de composições de branches para homologação. L
 
 Os ADRs aceitos registram decisões estabelecidas. Propostas e [pendências](docs/architecture/pending-decisions.md) não são contratos implementados. Quando uma tarefa exigir resolver uma pendência, explicite a escolha e atualize os documentos afetados; não transforme sugestões em decisões silenciosamente.
 
+## Conferência obrigatória do repositório remoto
+
+Antes de recomendar a próxima etapa, planejar ou iniciar qualquer implementação, confira o estado atual da branch principal no repositório remoto. O checkout local, as refs de rastreamento e o histórico da conversa podem estar desatualizados.
+
+1. Confira o estado do checkout e preserve alterações existentes.
+2. Identifique o remoto e a branch principal. Atualize as refs com `git fetch origin` (ajustando o remoto quando necessário) e compare `HEAD` com a referência atualizada, como `origin/main`, verificando commits recentes e diferenças relevantes.
+3. Releia README, roadmap, ADRs e código/testes pertinentes nessa versão remota antes de definir o que falta implementar. Prepare a branch da tarefa a partir da principal atualizada, conforme o fluxo de branches e pull requests, sem descartar trabalho local.
+
+Se o fetch estiver indisponível, consulte a branch principal por uma integração ou API do provedor e registre o SHA consultado; essa leitura não sincroniza o checkout. Se não for possível verificar o remoto, informe a limitação e não inicie uma implementação dependente dessa verificação nem apresente o estado local como atual.
+
 ## Invariantes que orientam implementação e revisão
 
 - Uma composição usa um repositório, uma base explícita e fontes ordenadas. A instalação pode ter vários repositórios.
