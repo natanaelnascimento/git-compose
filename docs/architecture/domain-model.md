@@ -1,6 +1,6 @@
 # Modelo de domínio e fluxo de composição
 
-Contrato conceitual; nomes de campos dos exemplos e formato de persistência ainda não são API pública.
+Modelo do produto completo; retomada, revisões e publicação ainda não estão implementadas. O subconjunto local usa os campos dos [exemplos v1](../../examples/README.md) e o formato descrito no [contrato da CLI](../deployment/local.md).
 
 ## Entidades
 

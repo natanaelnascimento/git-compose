@@ -1,6 +1,6 @@
 # Estratégia de testes
 
-**Estado atual:** matriz e critérios documentados; ainda não existem testes executáveis ou comandos de build. Os testes abaixo verificam o Git Compose, não os builds ou testes de negócio dos sistemas compostos.
+**Estado atual:** testes Go de domínio, configuração, workspace, relatórios, CLI e integração Git implementados para a etapa 1. A matriz abaixo também registra os cenários das etapas futuras. Os testes verificam o Git Compose, não os builds ou testes de negócio dos sistemas compostos.
 
 ## Abordagem
 
@@ -42,8 +42,19 @@ Inspecionar pais e árvores com ferramentas Git; comparar refs antes/depois, inc
 
 Commit SHA idêntico só deve ser exigido em fixture que controla todos os metadados relevantes. Em testes de conteúdo, comparar árvore/arquivos esperados; em recuperação de revisão, exigir os objetos originais. Não assumir um único algoritmo de hash na modelagem.
 
-## Ferramentas e execução futura
+## Ferramentas e execução
 
-Preferir a biblioteca de testes padrão Go no primeiro incremento. Quando existir módulo Go, documentar e executar testes de domínio/integração e detecção de corrida onde apropriada. Frontend poderá avaliar Vitest/Testing Library e Playwright quando houver interface; nenhuma ferramenta web está instalada por esta fundação.
+A suíte usa a biblioteca padrão Go e Git real, sem serviços externos. Execute com Go 1.26+ e Git 2.39+:
+
+```sh
+go test ./...
+go test -race ./...
+go vet ./...
+go build -o bin/git-compose ./cmd/git-compose
+```
+
+Os testes Git cobrem ordem/pais/árvores, fast-forward e ancestral, reconstrução com fontes removidas/atualizadas e base atualizada, conflito com nomes especiais, histórico não relacionado, ausência vs falha de acesso, SHA-1/SHA-256, workspaces concorrentes, scripts bloqueados, corrida entre consulta/fetch e cancelamento de processos filhos. A CLI cobre códigos de saída, dois repositórios no catálogo, relatórios e retenção; a verificação de processo filho usa `/proc` e roda apenas em Linux.
+
+Validação desta entrega executada em Linux, Go 1.26.10 e Git 2.52.0. macOS é alvo inicial, mas ainda não foi validado em host nativo; Windows é recusado. Transporte SSH/HTTP(S) e helpers de credenciais não foram testados contra serviços reais. Frontend poderá avaliar Vitest/Testing Library e Playwright quando houver interface; nenhuma ferramenta web está instalada.
 
 CAS em remote bare testa o protocolo Git básico. Proteções de tags, permissão de força e atomicidade devem receber testes de contrato num provedor de teste antes da liberação da integração. Testes locais não comprovam a configuração do GitLab de cada instalação.

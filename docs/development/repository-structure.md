@@ -1,41 +1,29 @@
 # Estrutura do repositório
 
-## Estrutura atual
+## Código atual
 
 ```text
-.
-├── .agents/skills/             Skills próprias e específicas do projeto
-├── .editorconfig
-├── .gitignore
-├── AGENTS.md                   Invariantes e orientações para agentes
-├── CONTRIBUTING.md
-├── LICENSE                     Apache 2.0 do repositório existente
-├── README.md
-├── deploy/docker/              Modelo conceitual de dois containers
-├── docs/
-│   ├── product/                Visão, requisitos e roadmap
-│   ├── architecture/           Domínio, pendências e ADRs
-│   ├── development/            Primeiro incremento, testes e skills
-│   └── design/ e deployment/   Experiência e operação planejadas
-├── examples/                   Configuração/definição ilustrativas
-└── tests/                      Entrada para a matriz de testes futura
+cmd/git-compose/               Entrada da CLI, flags e composição de dependências
+internal/composition/          Domínio, snapshot, relatório e caso de uso local
+internal/gitcli/               Processos Git, captura verificada e merges isolados
+internal/config/               Leitura e validação do YAML v1 e dos remotos
+internal/report/               Saída legível, JSON e gravação sem sobrescrita
+internal/workspace/            Estado gerenciado, IDs e limpeza limitada por execução
 ```
 
-Não há código de aplicação, módulos de dependências, banco/migrações, Dockerfile, pipelines ou testes executáveis. Os diretórios existentes têm arquivos úteis; não foram criados pacotes vazios para antecipar camadas.
+Testes ficam próximos aos pacotes. Integração em `internal/gitcli/client_test.go` cria remotos bare e clones temporários; a CLI tem testes de contrato em `cmd/git-compose/main_test.go`.
 
-## Estrutura candidata para o primeiro código
+O Core não importa `gitcli`, YAML ou bibliotecas de UI/banco; define a porta Git no ponto de consumo. Adaptadores dependem dos tipos do Core. Não há bibliotecas públicas em `pkg/`, banco ou API. O módulo é `github.com/natanaelnascimento/git-compose`, com Go mínimo 1.26; YAML v3 é a única dependência direta. CLI usa flags padrão, conforme o [ADR-0006](../architecture/adr/0006-local-cli-contract.md).
 
-```text
-cmd/git-compose/               Entrada e composição das dependências da CLI
-internal/composition/          Domínio e casos de uso do Composition Core
-internal/gitcli/               Adaptador de processos Git e workspaces
-internal/config/               Leitura e validação da configuração local
-internal/report/               Relatórios locais de execução
-```
+## Documentação e operação
 
-Criar apenas os pacotes necessários ao primeiro fluxo. O Core não importa `gitcli` ou bibliotecas de UI/banco; define interfaces pequenas no ponto em que as consome. O adaptador pode depender dos tipos do Core. Não criar bibliotecas públicas em `pkg/` até existir um consumidor real.
+- `.agents/skills/`: instruções próprias para testes Git, arquitetura e design.
+- `docs/`: produto, arquitetura/ADRs, desenvolvimento, design e operação.
+- `examples/`: YAML v1 consumido pela CLI, com domínios reservados.
+- `deploy/docker/`: template conceitual do servidor futuro, sem imagem executável.
+- `tests/README.md`: entrada para a estratégia de testes.
 
-`go.mod` será criado com o caminho verificado `github.com/natanaelnascimento/git-compose` no primeiro incremento técnico, após escolher a versão mínima de Go. A escolha de Cobra deve ser justificada pelo comando implementado.
+Estado em `.git-compose/`, binários em `bin/` e fixtures de runtime não são versionados. `go.mod`/`go.sum` registram as dependências reais; não há `package.json`, Dockerfile ou pipeline fictício.
 
 ## Crescimento posterior
 

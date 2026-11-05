@@ -4,7 +4,28 @@
 
 Componha branches de várias squads para homologar um conjunto de mudanças sem alterar as branches de origem. Cada composição parte de uma branch-base explícita, aplica fontes em ordem e preserva revisões rastreáveis. A publicação em uma branch estável permite aproveitar o CI/CD que a equipe já utiliza.
 
-**Estado atual:** fundação documental e estrutura inicial. Ainda não há executável, API, interface web ou imagem de aplicação. Os exemplos representam contratos propostos, não comandos ou configurações de uma versão disponível.
+**Estado atual:** primeira CLI local implementada. Lê configuração YAML, captura SHAs, compõe em um repositório isolado e entrega relatório de sucesso, conflito ou falha. Publicação remota, retomada de conflitos, polling, runner de reconciliação, API, frontend e imagem de aplicação continuam planejados.
+
+## Executar a CLI
+
+Requisitos: **Go 1.26+** para compilar e **Git 2.39+** para executar. Linux e macOS são os alvos iniciais; a suíte foi validada em Linux. Um binário compilado não exige Go, PostgreSQL ou Docker na máquina de uso.
+
+```sh
+mkdir -p bin
+go build -o bin/git-compose ./cmd/git-compose
+cp examples/installation.local.example.yaml installation.local.yaml
+cp examples/composition.example.yaml composition.local.yaml
+# Ajuste os remotos e as branches nos dois arquivos antes de executar.
+./bin/git-compose compose --config installation.local.yaml --definition composition.local.yaml
+```
+
+A execução não escreve refs remotas. Por padrão, preserva o repositório e `report.json` em `.git-compose/runs/<id>/`, relativo à configuração. Use `--format json` para saída estruturada; `--keep-workspace on-failure` remove o repositório após sucesso, conservando o relatório. Veja o [contrato completo da CLI](docs/deployment/local.md), inclusive códigos de saída, autenticação e inspeção.
+
+```sh
+go test ./...
+go test -race ./...
+go vet ./...
+```
 
 ## O problema
 
@@ -54,7 +75,7 @@ Veja a [definição ilustrativa](examples/composition.example.yaml) e o [modelo 
 | Preparar a futura interface | [Princípios de design](docs/design/design-system.md) |
 | Entender os modos de instalação | [Local](docs/deployment/local.md), [Docker](docs/deployment/docker.md) e [CI](docs/deployment/ci.md) |
 
-O [índice completo](docs/README.md) inclui o roadmap e a estrutura planejada do código. Não há instrução de instalação do produto nesta etapa porque ainda não existe uma implementação para instalar.
+O [índice completo](docs/README.md) inclui o roadmap e a estrutura do código. As decisões do primeiro comando estão no [ADR-0006](docs/architecture/adr/0006-local-cli-contract.md). As demais capacidades listadas como decisões de produto descrevem a evolução planejada, não recursos já disponíveis.
 
 ## Contribuição e licença
 

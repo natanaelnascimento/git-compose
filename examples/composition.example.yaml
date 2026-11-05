@@ -1,5 +1,5 @@
-# RASCUNHO DOCUMENTAL. Schema e valores ainda não são contrato estável.
-schemaVersion: draft-1
+# Contrato da primeira CLI: uma composição local, sem publicação remota.
+schemaVersion: 1
 id: hml-01-financeiro
 repository: financeiro
 base: main
@@ -7,18 +7,5 @@ sources:
   - feature/cadastro
   - feature/pagamentos
 
-# Destino proposto: a ferramenta deverá validar propriedade e CAS antes de escrever.
-# A primeira CLI não publica; estes campos documentam a direção do produto.
-publication:
-  branch: compose/hml-01/financeiro
-  mode: manual
-
-policies:
-  onDefinitionChange: create-candidate
-  onInputChange: create-candidate
-  onHistoryRewrite: create-candidate-and-warn
-  onSourceDeletion: preserve-and-block
-  onBaseDeletion: block
-
 # Lista ordenada de nomes; SHAs de base/fontes são capturados na execução.
-# Qualquer mudança relevante gera outra candidata; publicação anterior é preservada.
+# Campos de políticas e publicação ainda não são aceitos neste schema.

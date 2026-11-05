@@ -1,28 +1,28 @@
 # Primeiro incremento técnico — composição local inspecionável
 
-**Status:** plano para a próxima tarefa; nenhuma funcionalidade foi implementada aqui.
+**Status:** implementado no escopo da etapa 1. Build, testes e execução estão no [README](../../README.md); schema, flags, códigos de saída e retenção estão no [contrato local](../deployment/local.md). Decisões técnicas registradas no [ADR-0006](../architecture/adr/0006-local-cli-contract.md).
 
 ## Resultado útil
 
 Uma CLI em Go lê uma configuração local e uma definição, resolve os SHAs remotos, reconstrói a composição em workspace isolado e entrega um relatório de sucesso ou conflito. Sem escrita remota, PostgreSQL, servidor, polling contínuo ou frontend. A execução manual valida o motor antes de introduzir colaboração e publicação.
 
-## Entrada e saída propostas
+## Entrada e saída
 
-Entradas: catálogo local com vários repositórios, definição que referencia exatamente um deles, base e fontes ordenadas, diretório de estado/workspaces e destino de relatório. Os [exemplos](../../examples/README.md) ajudam a discutir a intenção; schema, comando e flags precisam ser definidos e documentados junto do primeiro parser.
+Entradas: catálogo local com vários repositórios, definição que referencia exatamente um deles, base e fontes ordenadas, diretório de estado e cópia opcional de relatório. Os [exemplos v1](../../examples/README.md) são aceitos pelo parser. `compose --config ... --definition ...` é o comando disponível; flags padrão e Go 1.26+/Git 2.39+ resolvem D-01 no escopo local.
 
-Saída: relatório legível e versão estruturada contendo ID de execução, repositório, snapshot de nomes/SHAs, etapas, estado final, commit/tree do resultado quando houver e diagnóstico do primeiro conflito ou erro. Não incluir credenciais ou a configuração sensível completa. Documentar códigos de saída para sucesso, conflito, entrada inválida e falha operacional antes de estabilizar a interface de automação.
+Saída: relatório legível e JSON v1 contendo ID de execução, repositório, snapshot de nomes/SHAs, etapas, estado final, commit/tree do resultado quando houver e diagnóstico do primeiro conflito ou erro. Não inclui remoto, credenciais ou configuração completa. Códigos: 0 sucesso, 1 conflito, 2 entrada inválida, 3 falha operacional/bloqueio/timeout e 130 cancelamento.
 
 Em conflito, a saída inclui último commit válido, posição/SHA da fonte e caminhos não mesclados. Não prometer retomada já nesta etapa. Um relatório local não é uma revisão compartilhada preservada; deixar claro seu tempo de vida e como inspecionar o workspace antes da limpeza.
 
-## Sequência de implementação
+## Sequência implementada
 
-1. Escolher versão mínima de Go/Git e formato inicial da CLI (D-01). Criar apenas os módulos e pacotes necessários.
-2. Validar catálogo/definição e selecionar um único remoto por composição; duas definições podem usar repos diferentes.
-3. Implementar adaptador Git com argumentos separados, refs exatas, erros tipados, cancelamento e ambiente de execução controlado. Impedir hooks, merge drivers e filtros externos de executarem scripts de aplicações durante o fluxo.
-4. Resolver nomes, buscar e verificar objetos, fixar snapshot. Limitar tentativas quando a ref mudar entre consulta e fetch; distinguir entrada ausente de remoto indisponível.
-5. Criar workspace exclusivo a partir da base, aplicar fontes via `--no-ff` em ordem e interromper na primeira falha/conflito. Não tocar no checkout do usuário.
-6. Produzir relatório e política explícita de preservação/limpeza do workspace. Conflitos e cancelamentos não podem remover arquivos fora do diretório gerenciado.
-7. Adicionar testes de domínio e integração com remotos bare temporários; documentar o comando real e seus limites.
+1. CLI com flags padrão, Go 1.26 e Git 2.39 mínimos; pacotes apenas para o caso de uso local.
+2. Validação estrita do catálogo/definição e seleção de um único remoto por composição.
+3. Adaptador Git com argumentos separados, refs exatas, erros tipados, cancelamento de processos filhos e configuração controlada, sem hooks, merge drivers ou filtros externos.
+4. Captura, fetch e verificação dos objetos; até três tentativas quando refs mudam, distinguindo entrada ausente de remoto indisponível.
+5. Repositório exclusivo a partir da base e merges `--no-ff` na ordem, interrompidos na primeira falha/conflito, preservando o checkout do usuário.
+6. Relatório JSON/legível e retenção explícita do workspace, com limpeza limitada à execução.
+7. Testes de domínio, CLI e integração com remotos bare temporários; comando real e limites documentados.
 
 ## Critérios de saída
 

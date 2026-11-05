@@ -1,21 +1,14 @@
-# RASCUNHO DOCUMENTAL. Não é aceito por um executável disponível.
-# Estado local de uma instalação; não é a definição compartilhada de composição.
-schemaVersion: draft-1
+# Contrato da CLI local. Troque os remotos pelos repositórios que deseja ler.
+# Catálogo local; não representa definições compartilhadas no Git.
+schemaVersion: 1
 repositories:
   - id: financeiro
     remote: https://git.example.com/equipe/financeiro.git
   - id: cadastro
     remote: https://git.example.com/equipe/cadastro.git
 
-# Caminhos ilustrativos, resolvidos a partir da configuração; regra final pendente.
+# Relativo ao arquivo de configuração; deve ser novo, vazio ou já gerenciado.
 stateDirectory: ./.git-compose
-workspaceDirectory: ./.git-compose/workspaces
-
-# Valores de exemplo, não defaults aprovados. Polling vem após a primeira CLI.
-polling:
-  interval: 60s
-  maxBackoff: 5m
-  jitterRatio: 0.2
 
 # Credenciais vêm dos mecanismos existentes do Git. Não incluir tokens aqui.
 # A localização do remoto/ref de coordenação será definida em D-02.
