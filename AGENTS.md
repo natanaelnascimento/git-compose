@@ -20,6 +20,19 @@ Os ADRs aceitos registram decisões estabelecidas. Propostas e [pendências](doc
 - Workspaces isolados por execução. Não use o checkout de trabalho do usuário para merges, resets ou limpeza.
 - O produto não executa builds, deploys, hooks ou scripts das aplicações homologadas.
 
+## Branches, commits e pull requests
+
+Estas regras valem para qualquer alteração neste repositório, incluindo código, documentação, testes e configuração.
+
+- Não faça commits nem push diretamente na `main` ou em outra branch principal configurada no remoto.
+- Antes de editar arquivos, confira o estado do checkout e preserve alterações existentes. Para cada nova tarefa ou alteração independente, crie uma nova branch a partir da branch principal remota atualizada; não reutilize branches de tarefas concluídas.
+- Use nomes descritivos, como `feat/descricao`, `fix/descricao`, `docs/descricao` ou `chore/descricao`.
+- Faça os commits e o push na branch da tarefa. Toda alteração deve ser entregue por pull request para a branch principal; use um PR em rascunho enquanto o trabalho estiver em andamento.
+- Na descrição do PR, explique o problema, o que mudou, a validação executada e limitações relevantes. Não declare verificações que não foram executadas.
+- Ao concluir, informe o link do pull request. Se não for possível publicar a branch ou abrir o PR, informe o impedimento e o trabalho preparado; não use commits ou push na branch principal como alternativa.
+
+O [guia de contribuição](CONTRIBUTING.md#fluxo-de-branches-e-pull-requests) detalha o fluxo e a configuração recomendada de proteção da `main`.
+
 ## Convenções de trabalho
 
 Use português na documentação e identificadores de código em inglês. Prefira mudanças pequenas, monólito modular e interfaces Go criadas onde são consumidas; evite camadas e abstrações sem uso demonstrado. A CLI usa a biblioteca padrão e YAML v3; não adicione `package.json`, imagens de aplicação ou pipelines fictícios para antecipar fases futuras.
