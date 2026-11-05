@@ -81,4 +81,6 @@ O [índice completo](docs/README.md) inclui o roadmap e a estrutura do código. 
 
 ## Contribuição e licença
 
-Leia [CONTRIBUTING.md](CONTRIBUTING.md). O repositório está sob [Apache License 2.0](LICENSE), preservada do repositório existente. O código-fonte deste projeto está no [GitHub](https://github.com/natanaelnascimento/git-compose); a hospedagem do projeto não restringe os provedores Git dos usuários.
+Cada nova tarefa ou alteração independente deve usar uma nova branch e ser entregue por pull request para a `main`. Não faça commits nem push diretamente na branch principal. Leia o [fluxo de contribuição](CONTRIBUTING.md#fluxo-de-branches-e-pull-requests); agentes devem seguir também o [AGENTS.md](AGENTS.md#branches-commits-e-pull-requests).
+
+O repositório está sob [Apache License 2.0](LICENSE), preservada do repositório existente. O código-fonte deste projeto está no [GitHub](https://github.com/natanaelnascimento/git-compose); a hospedagem do projeto não restringe os provedores Git dos usuários.

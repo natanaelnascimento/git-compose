@@ -2,6 +2,8 @@
 
 Usar skills para acrescentar conhecimento específico e melhorar revisão, testes e experiência visual. Elas não substituem os [requisitos](../product/requirements.md), os ADRs ou a autorização da tarefa.
 
+O fluxo obrigatório de nova branch por tarefa e entrega por pull request está em [AGENTS.md](../../AGENTS.md#branches-commits-e-pull-requests) e [CONTRIBUTING.md](../../CONTRIBUTING.md#fluxo-de-branches-e-pull-requests). Ele vale para todas as alterações, independentemente da skill utilizada; não é necessário instalar uma skill para aplicar essas regras.
+
 ## Skills próprias incluídas
 
 | Skill | Quando usar | Resultado esperado |
