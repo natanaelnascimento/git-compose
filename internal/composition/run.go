@@ -7,10 +7,11 @@ import (
 )
 
 type Request struct {
-	RunID      string
-	Definition Definition
-	Remote     string
-	Workspace  string
+	RunID             string
+	Definition        Definition
+	Remote            string
+	Workspace         string
+	DefinitionVersion string
 }
 
 func Run(ctx context.Context, git Git, req Request) (report Report) {
@@ -54,16 +55,35 @@ func Run(ctx context.Context, git Git, req Request) (report Report) {
 		return
 	}
 	report.GitVersion = captured.GitVersion
-	report.Snapshot = &Snapshot{DefinitionDigest: d.Digest(), ObservedAt: captured.ObservedAt, ObjectFormat: captured.ObjectFormat, Inputs: captured.Inputs}
+	report.Snapshot = &Snapshot{DefinitionDigest: d.Digest(), DefinitionVersion: req.DefinitionVersion, ObservedAt: captured.ObservedAt, ObjectFormat: captured.ObjectFormat, Inputs: captured.Inputs}
 	if err = git.Checkout(ctx, captured.Inputs[0].SHA); err != nil {
 		fail(err)
 		return
 	}
 	report.State = "composing"
 	report.LastValidCommit = captured.Inputs[0].SHA
-	for _, input := range captured.Inputs[1:] {
+	composeRemaining(ctx, git, &report, captured.Inputs[1:])
+	return
+}
+
+func composeRemaining(ctx context.Context, git Git, report *Report, inputs []Input) {
+	fail := func(err error) {
+		report.State = "failed"
+		var f *Failure
+		switch {
+		case errors.Is(err, context.Canceled):
+			report.State, report.Failure = "cancelled", &Failure{Code: "cancelled", Message: "execução cancelada"}
+		case errors.Is(err, context.DeadlineExceeded):
+			report.Failure = &Failure{Code: "timeout", Message: "tempo limite da execução excedido"}
+		case errors.As(err, &f):
+			report.Failure = f
+		default:
+			report.Failure = &Failure{Code: "operational", Message: "falha operacional na composição"}
+		}
+	}
+	for _, input := range inputs {
 		step := Step{Input: input, Before: report.LastValidCommit, State: "failed"}
-		result, mergeErr := git.Merge(ctx, input.SHA, started)
+		result, mergeErr := git.Merge(ctx, input.SHA, report.CommitDate)
 		if mergeErr != nil {
 			report.Steps = append(report.Steps, step)
 			fail(mergeErr)
@@ -82,11 +102,11 @@ func Run(ctx context.Context, git Git, req Request) (report Report) {
 		report.LastValidCommit = result.Commit
 		report.Steps = append(report.Steps, step)
 	}
-	report.ResultCommit, report.ResultTree, err = git.Head(ctx)
+	commit, tree, err := git.Head(ctx)
 	if err != nil {
 		fail(err)
 		return
 	}
+	report.ResultCommit, report.ResultTree = commit, tree
 	report.State = "ready"
-	return
 }

@@ -80,10 +80,11 @@ type Input struct {
 }
 
 type Snapshot struct {
-	DefinitionDigest string    `json:"definitionDigest"`
-	ObservedAt       time.Time `json:"observedAt"`
-	ObjectFormat     string    `json:"objectFormat"`
-	Inputs           []Input   `json:"inputs"`
+	DefinitionDigest  string    `json:"definitionDigest"`
+	DefinitionVersion string    `json:"definitionVersion,omitempty"`
+	ObservedAt        time.Time `json:"observedAt"`
+	ObjectFormat      string    `json:"objectFormat"`
+	Inputs            []Input   `json:"inputs"`
 }
 
 type Failure struct {
@@ -123,6 +124,9 @@ type Report struct {
 	Workspace         string    `json:"workspace"`
 	WorkspaceRetained bool      `json:"workspaceRetained"`
 	ReportPath        string    `json:"reportPath"`
+	RevisionID        string    `json:"revisionId,omitempty"`
+	ControlVersion    string    `json:"controlVersion,omitempty"`
+	Preserved         bool      `json:"preserved,omitempty"`
 }
 
 type Capture struct {
