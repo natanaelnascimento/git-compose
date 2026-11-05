@@ -37,4 +37,4 @@ Em conflito, a saída inclui último commit válido, posição/SHA da fonte e ca
 
 ## Trabalho deliberadamente posterior
 
-Preservação compartilhada, retomada de resolução, tags remotas, branch gerenciada, CAS remoto, políticas automáticas e polling entram nas etapas seguintes. Sua ausência nesta CLI deve ser explícita no README da entrega; não usar placeholders que simulem publicação.
+O comando `compose` mantém o contrato exclusivamente local descrito nesta etapa. Preservação, retomada e promoção manual foram acrescentadas como comandos separados na etapa 2, conforme o [guia de colaboração](../deployment/collaboration.md). Políticas automáticas e polling continuam posteriores.

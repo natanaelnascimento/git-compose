@@ -4,16 +4,16 @@
 
 ```text
 cmd/git-compose/               Entrada da CLI, flags e composição de dependências
-internal/composition/          Domínio, snapshot, relatório e caso de uso local
-internal/gitcli/               Processos Git, captura verificada e merges isolados
+internal/composition/          Domínio, snapshot, revisão, resolução e promoção manual
+internal/gitcli/               Processos Git, merges isolados, controle e push atômico/CAS
 internal/config/               Leitura e validação do YAML v1 e dos remotos
 internal/report/               Saída legível, JSON e gravação sem sobrescrita
 internal/workspace/            Estado gerenciado, IDs e limpeza limitada por execução
 ```
 
-Testes ficam próximos aos pacotes. Integração em `internal/gitcli/client_test.go` cria remotos bare e clones temporários; a CLI tem testes de contrato em `cmd/git-compose/main_test.go`.
+Testes ficam próximos aos pacotes. Integração em `internal/gitcli/client_test.go` cria remotos bare e clones temporários; a coordenação e recuperação são cobertas em `internal/gitcli/coordination_test.go`; a CLI tem testes de contrato em `cmd/git-compose/*_test.go`.
 
-O Core não importa `gitcli`, YAML ou bibliotecas de UI/banco; define a porta Git no ponto de consumo. Adaptadores dependem dos tipos do Core. Não há bibliotecas públicas em `pkg/`, banco ou API. O módulo é `github.com/natanaelnascimento/git-compose`, com Go mínimo 1.26; YAML v3 é a única dependência direta. CLI usa flags padrão, conforme o [ADR-0006](../architecture/adr/0006-local-cli-contract.md).
+O Core não importa `gitcli`, YAML ou bibliotecas de UI/banco; define portas pequenas para composição, coordenação e importação de resolução no ponto de consumo. O fluxo exclusivamente local não ganha operações de push. Adaptadores dependem dos tipos do Core. Não há bibliotecas públicas em `pkg/`, banco ou API. O módulo é `github.com/natanaelnascimento/git-compose`, com Go mínimo 1.26; YAML v3 é a única dependência direta. CLI usa flags padrão, conforme o [ADR-0006](../architecture/adr/0006-local-cli-contract.md).
 
 ## Documentação e operação
 

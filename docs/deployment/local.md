@@ -1,6 +1,6 @@
 # CLI local
 
-Disponível: composição manual e relatório local. Requisitos: Git 2.39+ e binário construído com Go 1.26+. Alvos iniciais Linux/macOS; testes executados em Linux. Não exige servidor, PostgreSQL, Docker, token de API GitLab ou túnel. Windows ainda é recusado por falta do contrato de cancelamento de processos.
+Disponível: composição manual e relatório local. Requisitos: Git 2.39+ e binário construído com Go 1.26+. Alvos iniciais Linux/macOS; etapa 1 validada em Linux, etapa 2 em macOS arm64. Os comandos de colaboração têm [contrato próprio](collaboration.md). Não exige servidor, PostgreSQL, Docker, token de API GitLab ou túnel. Windows ainda é recusado por falta do contrato de cancelamento de processos.
 
 ## Construir e executar
 
@@ -65,7 +65,7 @@ git -C /caminho/do/workspace status
 git -C /caminho/do/workspace show HEAD
 ```
 
-Um workspace conflitante mantém índice e arquivos não mesclados, mas a CLI ainda não retoma resolução. Se remover o repositório, o relatório isolado não recupera seus objetos; isto não equivale à preservação remota de revisões da etapa 2. Quando não precisar mais de uma execução, seu diretório individual pode ser removido manualmente.
+Um workspace conflitante de `compose` mantém índice e arquivos não mesclados, mas não gera checkpoint compartilhado. Para preservar e retomar, use `prepare`/`resume` do [fluxo de colaboração](collaboration.md). Se remover um workspace sem revisão preservada, o relatório isolado não recupera seus objetos. Quando não precisar mais de uma execução, seu diretório individual pode ser removido manualmente.
 
 ## Configuração controlada e autenticação
 
@@ -73,4 +73,4 @@ Hooks, fsmonitor, assinaturas, atributos globais, drivers/filtros externos, subm
 
 Somente configurações `credential.*` e `http.*` dos arquivos globais XDG/`~/.gitconfig` (incluindo includes aplicáveis fora de um checkout) são importadas para consultas/fetch. Helpers de credenciais são o mecanismo de autenticação autorizado, não scripts do projeto. Configuração de sistema e do checkout, `url.*.insteadOf`, `core.sshCommand` e variáveis `GIT_*` herdadas não são usadas. SSH utiliza o cliente padrão, ssh-agent e sua configuração SSH; proxies e certificados configurados no ambiente são preservados. Prompts interativos Git ficam desativados.
 
-Nenhuma API de provedor é chamada e nenhuma ref remota é escrita. Publicação, resolução retomável, polling, coordenação compartilhada e interface local são incrementos futuros; veja o [roadmap](../product/roadmap.md).
+Nenhuma API de provedor é chamada. `compose` não escreve refs remotas. `share`, `prepare`, `resume` e `promote` escrevem somente as refs previstas pelo [contrato compartilhado](collaboration.md); os mecanismos de autenticação acima também valem para push. Polling, automação e interface são incrementos futuros; veja o [roadmap](../product/roadmap.md).

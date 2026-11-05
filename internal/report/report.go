@@ -65,7 +65,14 @@ func WriteText(w io.Writer, r composition.Report) error {
 		text += fmt.Sprintf("Relatório local: %q\n", r.ReportPath)
 	}
 	if r.State == "awaiting_resolution" {
-		text += "Conflito preservado para inspeção; retomada ainda não implementada.\n"
+		if r.Preserved {
+			text += "Checkpoint compartilhado; use resume com um merge de resolução válido.\n"
+		} else {
+			text += "Conflito local para inspeção; use prepare para criar um checkpoint compartilhado retomável.\n"
+		}
+	}
+	if r.Preserved {
+		text += fmt.Sprintf("Revisão preservada: %s\nCoordenação: %s\nPromoção manual pendente.\n", r.RevisionID, r.ControlVersion)
 	}
 	_, err := io.WriteString(w, text)
 	return err

@@ -9,4 +9,4 @@ O segundo repositório demonstra capacidade do catálogo; cada composição usa 
 
 O parser recusa campos desconhecidos, chaves duplicadas, documentos YAML adicionais e versões de schema diferentes. `publication`, `policies`, `polling` e `workspaceDirectory` dos antigos rascunhos `draft-1` não são aceitos; remova-os ao migrar para este primeiro contrato.
 
-O relatório local não é uma revisão compartilhada. Publicação, coordenação e políticas automáticas terão contratos próprios em etapas futuras. O template de Docker permanece apenas documental.
+O relatório de `compose` é local. O mesmo YAML pode ser registrado com `share --target compose/hml-01/financeiro --expected absent`, preservado com `prepare` e promovido manualmente com CAS. Destino/modo ficam no registro canônico, sem adicionar campos ao YAML v1. Consulte o [guia de colaboração](../docs/deployment/collaboration.md). Políticas automáticas são futuras; o template de Docker permanece documental.

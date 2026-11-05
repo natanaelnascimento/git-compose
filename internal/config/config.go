@@ -51,39 +51,47 @@ func decode(path, label string, target any) error {
 }
 
 func Load(installationPath, definitionPath string) (Installation, composition.Definition, error) {
-	var installation Installation
+	installation, err := LoadInstallation(installationPath)
 	var definition composition.Definition
-	if err := decode(installationPath, "configuração", &installation); err != nil {
+	if err != nil {
 		return installation, definition, err
 	}
 	if err := decode(definitionPath, "definição", &definition); err != nil {
 		return installation, definition, err
 	}
-	if installation.SchemaVersion != 1 || len(installation.Repositories) == 0 {
-		return installation, definition, fmt.Errorf("configuração exige schemaVersion: 1 e catálogo não vazio")
-	}
 	if err := definition.Validate(); err != nil {
 		return installation, definition, err
 	}
+	if installation.Remote(definition.Repository) == "" {
+		return installation, definition, fmt.Errorf("repository da definição não pertence ao catálogo")
+	}
+	return installation, definition, nil
+}
+
+func LoadInstallation(installationPath string) (Installation, error) {
+	var installation Installation
+	if err := decode(installationPath, "configuração", &installation); err != nil {
+		return installation, err
+	}
+	if installation.SchemaVersion != 1 || len(installation.Repositories) == 0 {
+		return installation, fmt.Errorf("configuração exige schemaVersion: 1 e catálogo não vazio")
+	}
 	base, err := filepath.Abs(filepath.Dir(installationPath))
 	if err != nil {
-		return installation, definition, fmt.Errorf("diretório de configuração inválido")
+		return installation, fmt.Errorf("diretório de configuração inválido")
 	}
 	seen := map[string]bool{}
 	for i := range installation.Repositories {
 		repo := &installation.Repositories[i]
 		if !composition.ValidID(repo.ID) || seen[repo.ID] {
-			return installation, definition, fmt.Errorf("catálogo contém id inválido ou duplicado")
+			return installation, fmt.Errorf("catálogo contém id inválido ou duplicado")
 		}
 		seen[repo.ID] = true
 		remote, err := ResolveRemote(repo.Remote, base)
 		if err != nil {
-			return installation, definition, fmt.Errorf("repositories[%d].remote: %s", i, err)
+			return installation, fmt.Errorf("repositories[%d].remote: %s", i, err)
 		}
 		repo.Remote = remote
-	}
-	if !seen[definition.Repository] {
-		return installation, definition, fmt.Errorf("repository da definição não pertence ao catálogo")
 	}
 	if installation.StateDirectory == "" {
 		installation.StateDirectory = ".git-compose"
@@ -92,7 +100,7 @@ func Load(installationPath, definitionPath string) (Installation, composition.De
 		installation.StateDirectory = filepath.Join(base, installation.StateDirectory)
 	}
 	installation.StateDirectory = filepath.Clean(installation.StateDirectory)
-	return installation, definition, nil
+	return installation, nil
 }
 
 func (i Installation) Remote(id string) string {

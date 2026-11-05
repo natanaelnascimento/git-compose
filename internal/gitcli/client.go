@@ -1,5 +1,6 @@
 // Package gitcli implements composition.Git using Git processes in a private
-// repository. No command writes remote refs or operates on the user's checkout.
+// repository. Shared operations write only validated coordination/revision/target
+// refs with explicit CAS. No operation uses the user's checkout for composition.
 package gitcli
 
 import (
@@ -26,6 +27,7 @@ type Client struct {
 	auth         []setting
 	version      string
 	initialized  bool
+	observedRefs map[string]string
 }
 
 func New(runDirectory string) *Client {
@@ -91,8 +93,15 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 }
 
 func (g *Client) command(ctx context.Context, dir string, env []string, args ...string) ([]byte, []byte, error) {
+	return g.commandInput(ctx, dir, env, nil, args...)
+}
+
+func (g *Client) commandInput(ctx context.Context, dir string, env []string, input []byte, args ...string) ([]byte, []byte, error) {
 	cmd := exec.CommandContext(ctx, g.executable, args...)
 	cmd.Dir, cmd.Env = dir, env
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
 	var stdout, stderr boundedBuffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	configureProcess(cmd)

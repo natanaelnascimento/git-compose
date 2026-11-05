@@ -11,4 +11,4 @@ repositories:
 stateDirectory: ./.git-compose
 
 # Credenciais vêm dos mecanismos existentes do Git. Não incluir tokens aqui.
-# A localização do remoto/ref de coordenação será definida em D-02.
+# Colaboração usa a branch git-compose/control no mesmo remoto (ADR-0007).
