@@ -4,7 +4,7 @@
 
 Componha branches de várias squads para homologar um conjunto de mudanças sem alterar as branches de origem. Cada composição parte de uma branch-base explícita, aplica fontes em ordem e preserva revisões rastreáveis. A publicação em uma branch estável permite aproveitar o CI/CD que a equipe já utiliza.
 
-**Estado atual:** CLI local com revisões e colaboração. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. Polling, políticas automáticas, runner de reconciliação, API, frontend e imagem de aplicação continuam planejados.
+**Estado atual:** CLI local com revisões, colaboração e reconciliação finita. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. O comando `reconcile` reutiliza snapshots existentes ou prepara uma nova candidata, sem promover. Polling contínuo, políticas automáticas, API, frontend e imagem de aplicação continuam planejados.
 
 ## Executar a CLI
 
@@ -22,6 +22,15 @@ cp examples/composition.example.yaml composition.local.yaml
 `compose` não escreve refs remotas. Por padrão, preserva o repositório e `report.json` em `.git-compose/runs/<id>/`, relativo à configuração. Use `--format json` para saída estruturada; `--keep-workspace on-failure` remove o repositório após sucesso, conservando o relatório. Veja o [contrato local](docs/deployment/local.md), inclusive códigos de saída, autenticação e inspeção.
 
 Para colaborar, `share` registra a definição e o destino; `prepare` preserva a candidata ou checkpoint; `resume` valida um merge de resolução e continua; `promote` publica uma revisão pronta. `inspect` mostra a versão canônica e as revisões. O [guia de colaboração](docs/deployment/collaboration.md) descreve o fluxo, permissões remotas e recuperação. Promoção é manual e recusa destinos preexistentes sem prova de gestão.
+
+Para reconciliar uma composição compartilhada em uma execução local ou num job agendado:
+
+```sh
+./bin/git-compose reconcile --config installation.local.yaml --repository financeiro \
+  --composition hml-01-financeiro --format json
+```
+
+O comando termina após uma rodada. Sem mudanças, reutiliza uma revisão e mantém as refs remotas. Mudanças geram uma candidata preservada com CAS; ausência de base/fonte bloqueia a rodada. Veja [reconciliação e runner](docs/deployment/reconciliation.md) para estados, evidências e códigos de saída.
 
 ```sh
 go test ./...

@@ -72,7 +72,19 @@ func WriteText(w io.Writer, r composition.Report) error {
 		}
 	}
 	if r.Preserved {
-		text += fmt.Sprintf("Revisão preservada: %s\nCoordenação: %s\nPromoção manual pendente.\n", r.RevisionID, r.ControlVersion)
+		text += fmt.Sprintf("Revisão preservada: %s\nCoordenação: %s\nPromoção é manual; confira a publicação com inspect.\n", r.RevisionID, r.ControlVersion)
+	}
+	if r.Reconciliation != nil {
+		if r.Reconciliation.Reused {
+			text += "Revisão existente reutilizada; nenhuma candidata nova. Workspace contém apenas objetos; restaure o checkpoint para resolver conflitos.\n"
+		}
+		for _, change := range r.Reconciliation.Changes {
+			text += fmt.Sprintf("Entrada [%d] %q: %s; anterior=%s; atual=%s", change.Position, change.Name, change.State, change.PreviousSHA, change.CurrentSHA)
+			if change.Integration != "" {
+				text += "; integração=" + change.Integration
+			}
+			text += "\n"
+		}
 	}
 	_, err := io.WriteString(w, text)
 	return err

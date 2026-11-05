@@ -103,30 +103,31 @@ type Step struct {
 }
 
 type Report struct {
-	SchemaVersion     int       `json:"schemaVersion"`
-	RunID             string    `json:"runId"`
-	Composition       string    `json:"composition"`
-	Repository        string    `json:"repository"`
-	StartedAt         time.Time `json:"startedAt"`
-	FinishedAt        time.Time `json:"finishedAt"`
-	State             string    `json:"state"`
-	Snapshot          *Snapshot `json:"snapshot,omitempty"`
-	GitVersion        string    `json:"gitVersion,omitempty"`
-	Strategy          string    `json:"strategy"`
-	MergeOptions      []string  `json:"mergeOptions"`
-	CommitIdentity    string    `json:"commitIdentity"`
-	CommitDate        time.Time `json:"commitDate"`
-	Steps             []Step    `json:"steps"`
-	LastValidCommit   string    `json:"lastValidCommit,omitempty"`
-	ResultCommit      string    `json:"resultCommit,omitempty"`
-	ResultTree        string    `json:"resultTree,omitempty"`
-	Failure           *Failure  `json:"failure,omitempty"`
-	Workspace         string    `json:"workspace"`
-	WorkspaceRetained bool      `json:"workspaceRetained"`
-	ReportPath        string    `json:"reportPath"`
-	RevisionID        string    `json:"revisionId,omitempty"`
-	ControlVersion    string    `json:"controlVersion,omitempty"`
-	Preserved         bool      `json:"preserved,omitempty"`
+	SchemaVersion     int             `json:"schemaVersion"`
+	RunID             string          `json:"runId"`
+	Composition       string          `json:"composition"`
+	Repository        string          `json:"repository"`
+	StartedAt         time.Time       `json:"startedAt"`
+	FinishedAt        time.Time       `json:"finishedAt"`
+	State             string          `json:"state"`
+	Snapshot          *Snapshot       `json:"snapshot,omitempty"`
+	GitVersion        string          `json:"gitVersion,omitempty"`
+	Strategy          string          `json:"strategy"`
+	MergeOptions      []string        `json:"mergeOptions"`
+	CommitIdentity    string          `json:"commitIdentity"`
+	CommitDate        time.Time       `json:"commitDate"`
+	Steps             []Step          `json:"steps"`
+	LastValidCommit   string          `json:"lastValidCommit,omitempty"`
+	ResultCommit      string          `json:"resultCommit,omitempty"`
+	ResultTree        string          `json:"resultTree,omitempty"`
+	Failure           *Failure        `json:"failure,omitempty"`
+	Workspace         string          `json:"workspace"`
+	WorkspaceRetained bool            `json:"workspaceRetained"`
+	ReportPath        string          `json:"reportPath"`
+	RevisionID        string          `json:"revisionId,omitempty"`
+	ControlVersion    string          `json:"controlVersion,omitempty"`
+	Preserved         bool            `json:"preserved,omitempty"`
+	Reconciliation    *Reconciliation `json:"reconciliation,omitempty"`
 }
 
 type Capture struct {

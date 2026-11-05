@@ -26,6 +26,7 @@ Uso:
   git-compose share --config instalação.yaml --definition composição.yaml --target branch --expected absent|SHA
   git-compose inspect --config instalação.yaml --repository alias
   git-compose prepare --config instalação.yaml --repository alias --composition id
+  git-compose reconcile --config instalação.yaml --repository alias --composition id
   git-compose promote --config instalação.yaml --repository alias --revision id --expected SHA
   git-compose resume --config instalação.yaml --repository alias --revision id --resolution-repository caminho --resolution-commit SHA
 
@@ -36,11 +37,12 @@ Opções de compose:
                                  Retenção do repositório local (padrão: always)
   --timeout duração              Limite total, ex.: 5m ou 30s (padrão: 5m)
 
-compose, prepare e resume gravam report.json no diretório exclusivo da execução.
-compose é apenas local. share/prepare/resume/promote escrevem no remoto selecionado.
+compose, prepare, reconcile e resume gravam report.json no diretório exclusivo da execução.
+reconcile executa uma rodada, reutiliza snapshots existentes e nunca promove.
+compose é apenas local. share/prepare/reconcile/resume/promote podem escrever no remoto selecionado.
 Comandos compartilhados aceitam --format text|json e --timeout (padrão: 5m).
 Saídas: 0 sucesso; 1 conflito; 2 entrada inválida; 3 falha operacional; 130 cancelado.
-Comandos compartilhados: 4 exige reconciliação (concorrência, destino ou revisão).
+Comandos compartilhados: 4 exige intervenção (concorrência, destino, revisão ou entrada ausente).
 `
 
 func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -54,7 +56,7 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	switch args[0] {
-	case "share", "inspect", "prepare", "promote", "resume":
+	case "share", "inspect", "prepare", "reconcile", "promote", "resume":
 		return executeShared(ctx, args, stdout, stderr)
 	}
 	if args[0] != "compose" {
