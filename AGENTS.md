@@ -2,7 +2,7 @@
 
 ## Contexto e escopo
 
-Git Compose é um gerenciador de composições de branches para homologação. Leia o [README](README.md), os [requisitos](docs/product/requirements.md) e os documentos relevantes à tarefa. A CLI local e a colaboração com revisões, resolução e promoção manual estão implementadas; não amplie o escopo para políticas automáticas, servidor, polling ou frontend sem que a tarefa peça esse incremento.
+Git Compose é um gerenciador de composições de branches para homologação. Leia o [README](README.md), os [requisitos](docs/product/requirements.md) e os documentos relevantes à tarefa. A CLI local, a colaboração com revisões, resolução e promoção manual e a reconciliação finita estão implementadas; não amplie o escopo para políticas automáticas, servidor, polling contínuo ou frontend sem que a tarefa peça esse incremento.
 
 Os ADRs aceitos registram decisões estabelecidas. Propostas e [pendências](docs/architecture/pending-decisions.md) não são contratos implementados. Quando uma tarefa exigir resolver uma pendência, explicite a escolha e atualize os documentos afetados; não transforme sugestões em decisões silenciosamente.
 

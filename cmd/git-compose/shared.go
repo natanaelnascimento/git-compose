@@ -31,7 +31,7 @@ func sharedErrorCode(err error) int {
 		switch f.Code {
 		case "invalid_input":
 			return 2
-		case "concurrent_update", "stale_candidate", "stale_resolution", "invalid_resolution", "unmanaged_target", "not_ready", "target_change", "revision_collision", "same_result":
+		case "concurrent_update", "stale_candidate", "stale_resolution", "invalid_resolution", "unmanaged_target", "not_ready", "target_change", "revision_collision", "same_result", "missing_definition":
 			return 4
 		}
 	}
@@ -58,7 +58,7 @@ func executeShared(ctx context.Context, args []string, stdout, stderr io.Writer)
 	if command == "share" || command == "promote" {
 		flags.StringVar(&expected, "expected", "", "")
 	}
-	if command == "prepare" {
+	if command == "prepare" || command == "reconcile" {
 		flags.StringVar(&compositionID, "composition", "", "")
 	}
 	if command == "promote" || command == "resume" {
@@ -82,7 +82,7 @@ func executeShared(ctx context.Context, args []string, stdout, stderr io.Writer)
 	} else {
 		invalid = invalid || !composition.ValidID(repository)
 	}
-	if command == "prepare" {
+	if command == "prepare" || command == "reconcile" {
 		invalid = invalid || !composition.ValidID(compositionID)
 	}
 	if command == "promote" || command == "resume" {
@@ -139,6 +139,9 @@ func executeShared(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return sharedError(stderr, err)
 	}
 	switch command {
+	case "reconcile":
+		r := composition.Reconcile(ctx, git, control, composition.ReconcileRequest{RunID: run.ID, Composition: compositionID, Remote: remote, Workspace: run.Repository})
+		return saveSharedReport(run, r, *format, stdout, stderr)
 	case "share":
 		control, err = composition.Share(ctx, git, remote, control, definition, target, expected, run.ID)
 	case "promote":
@@ -289,6 +292,9 @@ func saveSharedReport(run workspace.Run, r composition.Report, format string, st
 	}
 	if r.State == "cancelled" {
 		return 130
+	}
+	if r.State == "blocked" && r.Reconciliation != nil {
+		return 4
 	}
 	if r.Failure != nil {
 		return sharedErrorCode(r.Failure)

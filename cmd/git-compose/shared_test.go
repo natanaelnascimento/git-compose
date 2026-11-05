@@ -116,6 +116,8 @@ func TestSharedCLIRejectsMalformedArgumentsWithoutLeakingValues(t *testing.T) {
 		{"promote", "--revision", "PRIVATE-TOKEN"},
 		{"resume", "--resolution-commit", "PRIVATE-TOKEN"},
 		{"inspect", "--token", "PRIVATE-TOKEN"},
+		{"reconcile", "--token", "PRIVATE-TOKEN"},
+		{"reconcile", "--composition", "PRIVATE-TOKEN"},
 	} {
 		var out, stderr bytes.Buffer
 		if code := execute(context.Background(), args, &out, &stderr); code != 2 {

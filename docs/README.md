@@ -1,6 +1,6 @@
 # Documentação do Git Compose
 
-Documentação do produto e de sua evolução incremental. CLI local, compartilhamento, revisões, retomada e promoção manual estão implementados. Reconciliação automática, servidor e interface continuam planejados. Comece pelo [README](../README.md), pelo [contrato local](deployment/local.md) e pelo [guia de colaboração](deployment/collaboration.md).
+Documentação do produto e de sua evolução incremental. CLI local, compartilhamento, revisões, retomada, promoção manual e reconciliação finita estão implementados. Polling contínuo, promoção automática, servidor e interface continuam planejados. Comece pelo [README](../README.md), pelo [contrato local](deployment/local.md) e pelo [guia de colaboração](deployment/collaboration.md).
 
 ## Produto
 
@@ -28,6 +28,7 @@ Documentação do produto e de sua evolução incremental. CLI local, compartilh
 
 - [Uso local e startup](deployment/local.md)
 - [Revisões, conflitos e promoção manual](deployment/collaboration.md)
+- [Reconciliação finita e runner](deployment/reconciliation.md)
 - [Servidor opcional e Docker Compose](deployment/docker.md)
 - [Execução em CI/CD e integração com pipelines existentes](deployment/ci.md)
 - [Exemplos de definições](../examples/README.md)

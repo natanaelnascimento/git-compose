@@ -18,7 +18,7 @@ Use os [YAMLs v1](../../examples/README.md), ajustando remoto e branches. Para o
 
 `--repository` é o alias do catálogo da instalação. O controle cria uma identidade compartilhada de repositório; outra instalação pode usar alias diferente apontando para o mesmo remoto. `--composition` é o ID da definição compartilhada, não um caminho YAML. `prepare` lê a definição do remoto, captura base/fontes, compõe e preserva uma revisão pronta ou checkpoint de conflito. Falha de composição não cria revisão nem altera publicação. Conflito preservado retorna 1.
 
-O relatório de `prepare` contém `revisionId`, `controlVersion`, `preserved` e `snapshot.definitionVersion`. Seus objetos e metadados ficam em tag durável; o relatório local fica no diretório exclusivo da execução. Remover esse workspace não remove a revisão remota. Cada chamada manual cria outra execução; deduplicação automática pertence à etapa 3.
+O relatório de `prepare` contém `revisionId`, `controlVersion`, `preserved` e `snapshot.definitionVersion`. Seus objetos e metadados ficam em tag durável; o relatório local fica no diretório exclusivo da execução. Remover esse workspace não remove a revisão remota. Cada chamada de `prepare` cria outra candidata; use [reconcile](reconciliation.md) para reutilizar um snapshot existente ou preparar outro somente quando necessário.
 
 ## Promover manualmente
 
