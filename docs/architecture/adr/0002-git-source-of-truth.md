@@ -3,6 +3,8 @@
 - Status: aceito quanto à autoridade; layout e protocolo pendentes
 - Data: 2026-11-04
 
+**Evolução em 2026-11-05:** o escopo original abaixo é detalhado pelos [ADR-0007](0007-shared-revisions-and-atomic-promotion.md) e [ADR-0008](0008-checkpoint-resolution.md), que fecham D-02/D-03/D-04/D-06 para colaboração e promoção manual. Políticas automáticas permanecem futuras.
+
 ## Contexto
 
 Máquinas locais, runner e servidor devem reconhecer a mesma definição e as mesmas revisões. Permitir editar uma cópia no banco e outra no Git sem uma autoridade clara cria split-brain e impede interoperabilidade.

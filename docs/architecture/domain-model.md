@@ -1,6 +1,6 @@
 # Modelo de domínio e fluxo de composição
 
-Modelo do produto completo; retomada, revisões e publicação ainda não estão implementadas. O subconjunto local usa os campos dos [exemplos v1](../../examples/README.md) e o formato descrito no [contrato da CLI](../deployment/local.md).
+Modelo do produto completo. Composição local, revisões compartilhadas, retomada local e promoção manual estão implementadas nos [contratos local](../deployment/local.md) e [compartilhado](../deployment/collaboration.md). Reconciliação e políticas automáticas continuam futuras.
 
 ## Entidades
 
@@ -25,7 +25,7 @@ Registrar também versão do Git, estratégia/opções de merge, identidade e da
 3. Criar workspace limpo e isolado no SHA da base. Não partir da candidata anterior ou da branch publicada.
 4. Para cada fonte na ordem declarada, executar merge convencional `--no-ff` do SHA capturado e registrar entrada/saída. Quando a fonte já é ancestral, registrar etapa sem mudanças; Git não cria merge adicional nesse caso.
 5. Na primeira falha, parar e produzir diagnóstico. Em conflito, guardar o checkpoint e os caminhos conflitantes, inclusive nomes com espaços ou caracteres especiais.
-6. Em sucesso, registrar commit de resultado e tree SHA. No primeiro incremento, o relatório é local. Preservação compartilhada e promoção são casos de uso posteriores.
+6. Em sucesso, registrar commit de resultado e tree SHA. `compose` produz relatório local; `prepare` preserva a revisão/checkpoint, enquanto `promote` é uma ação manual separada.
 
 Mudar a base, o nome/ordem de uma fonte, políticas relevantes ou qualquer SHA produz outra candidata. Inputs iguais não garantem commit SHA igual: datas, identidade, Git, atributos e estratégias influenciam o resultado. Reexecução deve ser explicável; uma revisão preservada é recuperada pelos objetos originais.
 
@@ -53,9 +53,9 @@ stateDiagram-v2
 
 Suponha `B + F1 + F2 + F3`, com conflito em `F2`. A branch temporária de resolução nasce em `M1`, último resultado válido após `F1`. O desenvolvedor faz merge do **SHA capturado de F2** nessa branch, resolve os arquivos e conclui um commit de merge. Não resolve na branch de F2 nem na branch publicada.
 
-Contrato mínimo proposto para retomada: commit tem exatamente dois pais, primeiro `M1`, segundo o SHA capturado de `F2`; não há commits extras; objetos pertencem ao repositório esperado; checkpoint e versão da definição coincidem; o merge foi concluído. A ferramenta importa o resultado e continua com `F3`. Essa validação comprova estrutura e compatibilidade do snapshot, não a correção funcional da resolução humana.
+Contrato implementado para retomada: commit tem exatamente dois pais, primeiro `M1`, segundo o SHA capturado de `F2`; não há commits extras; objetos pertencem ao repositório esperado; checkpoint e versão da definição coincidem; o merge foi concluído. A ferramenta importa o resultado e continua com `F3`. Essa validação comprova estrutura e compatibilidade do snapshot, não a correção funcional da resolução humana.
 
-Transporte da branch (local, remoto temporário ou fluxo no servidor), nomes/ACLs, expiração e aceitação de ferramentas que produzam histórico diferente são D-04. Um snapshot alterado exige nova candidata; reutilização de resolução e `git rerere` ficam para depois.
+O [ADR-0008](adr/0008-checkpoint-resolution.md) escolhe importação de um repositório local e revalida o snapshot/versão antes de continuar. Sem expiração automática, branch temporária remota ou aceitação de histórico extra. Um snapshot alterado exige nova candidata; reutilização de resolução e `git rerere` ficam para depois.
 
 ## Branch alterada ou excluída
 

@@ -4,11 +4,11 @@
 
 Componha branches de várias squads para homologar um conjunto de mudanças sem alterar as branches de origem. Cada composição parte de uma branch-base explícita, aplica fontes em ordem e preserva revisões rastreáveis. A publicação em uma branch estável permite aproveitar o CI/CD que a equipe já utiliza.
 
-**Estado atual:** primeira CLI local implementada. Lê configuração YAML, captura SHAs, compõe em um repositório isolado e entrega relatório de sucesso, conflito ou falha. Publicação remota, retomada de conflitos, polling, runner de reconciliação, API, frontend e imagem de aplicação continuam planejados.
+**Estado atual:** CLI local com revisões e colaboração. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. Polling, políticas automáticas, runner de reconciliação, API, frontend e imagem de aplicação continuam planejados.
 
 ## Executar a CLI
 
-Requisitos: **Go 1.26+** para compilar e **Git 2.39+** para executar. Linux e macOS são os alvos iniciais; a suíte foi validada em Linux. Um binário compilado não exige Go, PostgreSQL ou Docker na máquina de uso.
+Requisitos: **Go 1.26+** para compilar e **Git 2.39+** para executar. Linux e macOS são os alvos iniciais; a etapa 1 foi validada em Linux e a etapa 2 em macOS arm64. Um binário compilado não exige Go, PostgreSQL ou Docker na máquina de uso. Operações compartilhadas exigem remoto com push atômico.
 
 ```sh
 mkdir -p bin
@@ -19,7 +19,9 @@ cp examples/composition.example.yaml composition.local.yaml
 ./bin/git-compose compose --config installation.local.yaml --definition composition.local.yaml
 ```
 
-A execução não escreve refs remotas. Por padrão, preserva o repositório e `report.json` em `.git-compose/runs/<id>/`, relativo à configuração. Use `--format json` para saída estruturada; `--keep-workspace on-failure` remove o repositório após sucesso, conservando o relatório. Veja o [contrato completo da CLI](docs/deployment/local.md), inclusive códigos de saída, autenticação e inspeção.
+`compose` não escreve refs remotas. Por padrão, preserva o repositório e `report.json` em `.git-compose/runs/<id>/`, relativo à configuração. Use `--format json` para saída estruturada; `--keep-workspace on-failure` remove o repositório após sucesso, conservando o relatório. Veja o [contrato local](docs/deployment/local.md), inclusive códigos de saída, autenticação e inspeção.
+
+Para colaborar, `share` registra a definição e o destino; `prepare` preserva a candidata ou checkpoint; `resume` valida um merge de resolução e continua; `promote` publica uma revisão pronta. `inspect` mostra a versão canônica e as revisões. O [guia de colaboração](docs/deployment/collaboration.md) descreve o fluxo, permissões remotas e recuperação. Promoção é manual e recusa destinos preexistentes sem prova de gestão.
 
 ```sh
 go test ./...
@@ -75,7 +77,7 @@ Veja a [definição ilustrativa](examples/composition.example.yaml) e o [modelo 
 | Preparar a futura interface | [Princípios de design](docs/design/design-system.md) |
 | Entender os modos de instalação | [Local](docs/deployment/local.md), [Docker](docs/deployment/docker.md) e [CI](docs/deployment/ci.md) |
 
-O [índice completo](docs/README.md) inclui o roadmap e a estrutura do código. As decisões do primeiro comando estão no [ADR-0006](docs/architecture/adr/0006-local-cli-contract.md). As demais capacidades listadas como decisões de produto descrevem a evolução planejada, não recursos já disponíveis.
+O [índice completo](docs/README.md) inclui o roadmap e a estrutura do código. Contrato local, protocolo compartilhado e resolução estão nos [ADRs](docs/architecture/adr/README.md). Capacidades automáticas e de servidor descrevem a evolução planejada.
 
 ## Contribuição e licença
 

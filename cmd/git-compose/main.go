@@ -19,21 +19,28 @@ import (
 	"github.com/natanaelnascimento/git-compose/internal/workspace"
 )
 
-const usage = `Git Compose — composição local de branches
+const usage = `Git Compose — composição e colaboração de branches
 
 Uso:
   git-compose compose --config installation.local.yaml --definition composition.yaml [opções]
+  git-compose share --config instalação.yaml --definition composição.yaml --target branch --expected absent|SHA
+  git-compose inspect --config instalação.yaml --repository alias
+  git-compose prepare --config instalação.yaml --repository alias --composition id
+  git-compose promote --config instalação.yaml --repository alias --revision id --expected SHA
+  git-compose resume --config instalação.yaml --repository alias --revision id --resolution-repository caminho --resolution-commit SHA
 
-Opções:
+Opções de compose:
   --format text|json              Saída no terminal (padrão: text)
   --report caminho               Cópia JSON adicional; não sobrescreve arquivos
   --keep-workspace always|on-failure|never
                                  Retenção do repositório local (padrão: always)
   --timeout duração              Limite total, ex.: 5m ou 30s (padrão: 5m)
 
-Sempre grava report.json no diretório exclusivo da execução.
-Nenhuma ref remota é escrita. Retomada de conflitos e publicação são futuras.
+compose, prepare e resume gravam report.json no diretório exclusivo da execução.
+compose é apenas local. share/prepare/resume/promote escrevem no remoto selecionado.
+Comandos compartilhados aceitam --format text|json e --timeout (padrão: 5m).
 Saídas: 0 sucesso; 1 conflito; 2 entrada inválida; 3 falha operacional; 130 cancelado.
+Comandos compartilhados: 4 exige reconciliação (concorrência, destino ou revisão).
 `
 
 func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -45,6 +52,10 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		return 0
+	}
+	switch args[0] {
+	case "share", "inspect", "prepare", "promote", "resume":
+		return executeShared(ctx, args, stdout, stderr)
 	}
 	if args[0] != "compose" {
 		fmt.Fprintln(stderr, "Comando inválido; use git-compose --help.")

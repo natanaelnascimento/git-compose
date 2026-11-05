@@ -6,7 +6,7 @@ As etapas indicam dependências, não datas ou compromisso de entrega. Os crité
 | --- | --- | --- |
 | 0 — Fundação, concluída | Documentação, ADRs, exemplos conceituais, critérios de aceite e skills próprias | Decisões aceitas e pendências explícitas |
 | 1 — Primeira composição local, implementada | CLI em Go resolve SHAs, compõe em workspace isolado e relata sucesso/conflito | Sem PostgreSQL, servidor ou escrita remota; testes Git reais cobrem os casos de [first-increment.md](../development/first-increment.md) |
-| 2 — Revisões e colaboração | Definições e revisões no remoto, refs duráveis, retomada de resolução e publicação com CAS | D-02, D-03, D-04 e D-06 resolvidas; duas instalações competem sem sobrescrita; recuperação de falha parcial testada |
+| 2 — Revisões e colaboração, implementada | Definições/revisões no mesmo remoto, tags duráveis, retomada local e promoção manual atômica com CAS | D-02, D-03, D-04 e D-06 resolvidas nos ADRs 0007/0008; testes bare de concorrência e falhas; ver [escopo e limites](../deployment/collaboration.md) |
 | 3 — Reconciliação local e runner | Polling, mudanças de histórico, exclusões, política automática e execução CI/CD | Eventos repetidos são idempotentes; exclusão ambígua bloqueia automação; execução finita não cria daemon no runner |
 | 4 — Servidor opcional | API/workers Go, PostgreSQL, adaptador GitLab Self-Managed, webhooks opcionais e Docker Compose | CLI continua independente; projeções recuperáveis do Git; autenticação, backups e startup definidos em D-05, D-08 e D-09 |
 | 5 — Interface web | React + TypeScript/Vite com identidade própria e fluxos de inspeção e promoção | Estados reais, acessibilidade e testes web; frontend servido pelo app; considerar modo web local pelo executável Go |

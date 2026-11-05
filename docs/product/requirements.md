@@ -1,6 +1,6 @@
 # Requisitos e critérios de aceite
 
-**Status:** etapa 1 implementada para R-01, R-02, R-03, R-06 a R-09 e R-23, e partes locais de R-31/R-32. Os demais requisitos descrevem incrementos futuros. A coluna de etapa indica o primeiro incremento em que a capacidade será exigida; não implica que todo o produto esteja pronto. Consulte o [roadmap](roadmap.md) e o [escopo entregue](../development/first-increment.md).
+**Status:** etapa 1 implementada para R-01, R-02, R-03, R-06 a R-09 e R-23, e partes locais de R-31/R-32. Etapa 2 implementa R-04, R-10, R-11 e R-15 a R-21 no escopo manual; R-05 tem destino/modo manual explícitos e R-22 mantém todas as revisões sem coletor. Políticas automáticas, exclusões e operação de servidor continuam futuras. A coluna de etapa indica quando a capacidade é exigida; não significa que todo o produto esteja pronto. Consulte o [roadmap](roadmap.md), o [primeiro incremento](../development/first-increment.md) e o [contrato de colaboração e limites](../deployment/collaboration.md). Proteções específicas de provedores ainda exigem testes de contrato externos.
 
 ## Catálogo e definições
 
