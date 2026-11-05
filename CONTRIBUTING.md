@@ -11,6 +11,24 @@ O projeto tem CLI local, revisões compartilhadas, retomada de resolução e pro
 
 Use Go 1.26+ e Git 2.39+. Execute `go test ./...`, `go test -race ./...`, `go vet ./...` e `go build -o bin/git-compose ./cmd/git-compose`. No macOS, use `TMPDIR=/private/tmp` quando o diretório temporário padrão atravessar symlinks. A estrutura está em [repository-structure.md](docs/development/repository-structure.md); os contratos entregues estão no [primeiro incremento](docs/development/first-increment.md) e no [guia de colaboração](docs/deployment/collaboration.md). Automação, servidor e interface exigem as próximas etapas.
 
+## Fluxo de branches e pull requests
+
+Toda alteração neste repositório, incluindo documentação, testes e configuração, deve seguir este fluxo. Não faça commits nem push diretamente na `main` ou em outra branch principal configurada no remoto.
+
+1. Confira o estado do checkout e preserve alterações existentes antes de trocar de branch.
+2. Atualize a referência da branch principal remota e crie uma nova branch a partir dela para cada tarefa ou alteração independente. Não reutilize branches de tarefas concluídas. Use nomes descritivos, como `feat/descricao`, `fix/descricao`, `docs/descricao` ou `chore/descricao`.
+3. Implemente a mudança, faça a validação proporcional ao escopo e registre os commits na branch da tarefa.
+4. Publique essa branch e abra um pull request com destino à branch principal. Use um PR em rascunho enquanto o trabalho estiver em andamento.
+5. Descreva o problema, o que mudou, como foi validado e limitações relevantes. Informe o link do PR ao entregar a tarefa; acompanhe ajustes da revisão na mesma branch e no mesmo PR.
+
+Se a publicação da branch ou a abertura do PR estiver impedida por acesso, autenticação ou indisponibilidade do serviço, registre o impedimento e o trabalho preparado. Não faça commits nem push na branch principal como alternativa.
+
+### Proteção da branch principal
+
+Para fazer o GitHub exigir esse fluxo, os mantenedores devem configurar um ruleset ou uma regra de proteção para a `main` que exija pull request e impeça push direto. A configuração deve também bloquear force push e exclusão da branch, sem bypass rotineiro por administradores ou automações. Aprovações e verificações de CI obrigatórias devem corresponder ao processo da equipe e aos checks existentes.
+
+Essa proteção depende de configuração administrativa no GitHub; a documentação, por si só, não a ativa. As regras para agentes ficam em [AGENTS.md](AGENTS.md#branches-commits-e-pull-requests) e valem independentemente das skills utilizadas.
+
 ## Verificação
 
 Alterações documentais devem ter links locais válidos, exemplos sem segredos, YAML sintaticamente válido e uma separação clara entre recursos planejados e disponíveis. Em mudanças de código, use os testes descritos em [testing.md](docs/development/testing.md), com repositórios temporários para comportamento Git real.
