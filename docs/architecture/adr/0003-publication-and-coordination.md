@@ -3,6 +3,8 @@
 - Status: aceito quanto aos invariantes; protocolo multi-ref pendente
 - Data: 2026-11-04
 
+**Evolução em 2026-11-05:** o escopo original abaixo é detalhado pelos [ADR-0007](0007-shared-revisions-and-atomic-promotion.md) e [ADR-0008](0008-checkpoint-resolution.md), que fecham D-02/D-03/D-04/D-06 para colaboração e promoção manual. Políticas automáticas permanecem futuras.
+
 ## Contexto
 
 Homologação precisa permanecer numa revisão estável enquanto outra é preparada. Reconstruir do zero pode gerar um histórico sem descendência da publicação anterior. Duas instalações podem tentar atualizar o mesmo destino; um lock local ou SQL não protege contra a outra.

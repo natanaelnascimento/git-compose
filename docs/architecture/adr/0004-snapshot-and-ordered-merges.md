@@ -3,6 +3,8 @@
 - Status: aceito
 - Data: 2026-11-04
 
+**Evolução em 2026-11-05:** o escopo original abaixo é detalhado pelos [ADR-0007](0007-shared-revisions-and-atomic-promotion.md) e [ADR-0008](0008-checkpoint-resolution.md), que fecham D-02/D-03/D-04/D-06 para colaboração e promoção manual. Políticas automáticas permanecem futuras.
+
 ## Contexto
 
 Atualizações de branches móveis e reuso de uma composição antiga tornam difícil explicar quais fontes entraram no resultado. A ordem dos merges influencia conflitos e resultado. Rebase ou squash alteraria o histórico esperado e poderia dificultar rastreamento.

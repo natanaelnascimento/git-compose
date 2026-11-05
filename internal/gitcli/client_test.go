@@ -284,7 +284,7 @@ func TestRepositoryAndInheritedScriptsNeverRun(t *testing.T) {
 	}
 	hooks := filepath.Join(f.root, "hooks")
 	os.Mkdir(hooks, 0700)
-	for _, name := range []string{"pre-commit", "post-checkout", "post-merge", "prepare-commit-msg", "reference-transaction"} {
+	for _, name := range []string{"pre-commit", "post-checkout", "post-merge", "prepare-commit-msg", "reference-transaction", "pre-push"} {
 		b, _ := os.ReadFile(script)
 		if err := os.WriteFile(filepath.Join(hooks, name), b, 0700); err != nil {
 			t.Fatal(err)
@@ -311,6 +311,11 @@ func TestRepositoryAndInheritedScriptsNeverRun(t *testing.T) {
 	r := f.run(client, "one", "two")
 	if r.State != "awaiting_resolution" {
 		t.Fatalf("expected normal text conflict, got %+v", r)
+	}
+	share(t, f, "one", "two")
+	_, sharedReport, _ := prepareShared(t, f)
+	if sharedReport.State != "awaiting_resolution" {
+		t.Fatal("shared composition used external merge behavior")
 	}
 	if _, err := os.Stat(sentinel); !os.IsNotExist(err) {
 		t.Fatal("external script executed")

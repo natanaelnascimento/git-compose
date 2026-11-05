@@ -40,7 +40,7 @@ Começar com pacotes pequenos guiados pelo primeiro caso de uso. Não criar uma 
 
 ## Fonte da verdade e persistência
 
-O remoto de coordenação é a autoridade compartilhada das definições e revisões; a branch de destino é a evidência do resultado efetivamente publicado. A localização concreta dos metadados no Git será decidida em D-02. O PostgreSQL guarda filas, tentativas, índices e projeções, não uma definição editável independente. Cache offline é explicitamente antigo; publicar exige reconciliação online.
+O remoto de coordenação é a autoridade compartilhada das definições e revisões; a branch de destino é a evidência do resultado efetivamente publicado. Na etapa 2, controle em `refs/heads/git-compose/control` e tags `refs/tags/git-compose/revisions/<id>` ficam no mesmo remoto, conforme o [ADR-0007](adr/0007-shared-revisions-and-atomic-promotion.md). O PostgreSQL guarda filas, tentativas, índices e projeções, não uma definição editável independente. Cache offline é explicitamente antigo; publicar exige reconciliação online.
 
 Na máquina local, YAML pode registrar catálogo de remotos, caminhos, políticas de instalação e referência à coordenação. Estado mínimo em arquivos vem antes de adotar SQLite. Segredos são referências a mecanismos de credenciais, nunca conteúdo compartilhado. No servidor, PostgreSQL não substitui a necessidade de preservar objetos e refs Git.
 
@@ -52,7 +52,7 @@ Reconciliar é comparar a definição e seus SHAs com o último snapshot conheci
 
 Execuções paralelas usam workspaces próprios. Um cache de objetos compartilhado precisa serializar mutações locais ou ser adiado em favor de clones isolados. Locks locais ou de PostgreSQL reduzem colisões em uma instalação, mas não coordenam outras máquinas. A proteção final de escrita está no remoto via CAS; geração/ID de execução impede um worker atrasado de promover trabalho obsoleto.
 
-O protocolo entre atualização de definição, preservação e publicação ainda precisa resolver falhas parciais e validar a elegibilidade no momento da escrita. D-03 exige definir atomicidade/capacidades do remoto antes de publicar; uma releitura seguida de push não torna essas múltiplas refs atomicamente consistentes.
+A promoção manual valida a versão da definição e atualiza controle/destino com push atômico e leases de SHAs explícitos. Preservação cria tag e atualiza controle em outra operação atômica anterior. Remoto sem atomicidade é recusado; resposta perdida exige consulta, sem repetição cega. A releitura é diagnóstica, enquanto o CAS multi-ref protege a escrita. Resolução local segue o [ADR-0008](adr/0008-checkpoint-resolution.md).
 
 ## Modos de operação
 
