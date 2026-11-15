@@ -31,7 +31,7 @@ Escolha uma revisão `ready` de `inspect`, confira seu snapshot, resultado e ár
 
 A promoção valida a versão da definição, recupera a tag e compara seus metadados. A primeira publicação exige destino ausente. Uma branch preexistente é recusada mesmo com prefixo `compose/`; não há adoção automática. Publicações seguintes comparam a ponta remota com o commit registrado anteriormente. O push atômico atualiza controle e destino juntos; mudança concorrente em qualquer um impede a operação. Proteção que proíbe non-fast-forward não é desativada pela ferramenta.
 
-Uma revisão com versão antiga da definição ou conflito não é promovida. Resultado igual ao já publicado retorna `same_result` (saída 4), sem alterar metadados. Promoção é uma escolha explícita do snapshot preservado: não faz polling nem recaptura automaticamente fontes mais novas. Detecção contínua de alterações/exclusões e políticas automáticas são etapa 3.
+Uma revisão com versão antiga da definição ou conflito não é promovida. Resultado igual ao já publicado retorna `same_result` (saída 4), sem alterar metadados. Promoção é uma escolha explícita do snapshot preservado: não faz polling nem recaptura automaticamente fontes mais novas. `reconcile` e `watch` detectam alterações/exclusões sem promover, conforme o [contrato de reconciliação](reconciliation.md). Políticas automáticas continuam pendentes na etapa 3.
 
 ## Resolver e retomar
 

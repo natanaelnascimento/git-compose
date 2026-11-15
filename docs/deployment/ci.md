@@ -15,7 +15,7 @@ A rodada obtém a definição do remoto, verifica base/fontes e reutiliza uma re
 
 Trate as saídas 0 (pronta/reutilizada), 1 (conflito), 4 (bloqueio/concorrência) e 3 (falha operacional) conforme o job, conservando o relatório local como artefato. Cancelamento antes de push retorna 130. Flags ou configuração inválidas retornam 2. Consulte o [contrato de reconciliação](reconciliation.md) para reutilização, evidências de exclusão, inspeção e recuperação após resultado de push desconhecido.
 
-Sem servidor próprio, o agendamento do CI pode iniciar a reconciliação. Uma máquina que deixou de executar não altera revisões preservadas. Não exigir loop infinito de polling no job. Entradas de log/relatório devem permitir distinguir sucesso, conflito, bloqueio e falha operacional sem vazar segredos.
+Sem servidor próprio, o agendamento do CI pode iniciar a reconciliação. Para acompanhar uma composição em primeiro plano fora desse agendamento, existe `watch`, descrito no [contrato contínuo](reconciliation.md#acompanhamento-contínuo-local). Uma máquina que deixou de executar não altera revisões preservadas. Não exigir loop infinito de polling no job. Entradas de log/relatório devem permitir distinguir sucesso, conflito, bloqueio e falha operacional sem vazar segredos.
 
 Um job com credencial de escrita não deve executar scripts arbitrários de branches não confiáveis sob essa mesma credencial. O motor limita-se a operações Git; permissões de pipeline e confiança de código continuam sob responsabilidade da equipe.
 

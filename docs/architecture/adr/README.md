@@ -1,6 +1,6 @@
 # Decisões arquiteturais
 
-Um ADR **aceito** registra uma direção estabelecida, não comprova por si só uma funcionalidade pronta. Os ADRs 0006–0009 registram os escopos local, compartilhado e de reconciliação finita implementados. Detalhes ainda não fechados aparecem nas consequências e no [registro de pendências](../pending-decisions.md). Propostas não devem ser promovidas a decisões apenas porque um exemplo as utiliza.
+Um ADR **aceito** registra uma direção estabelecida, não comprova por si só uma funcionalidade pronta. Os ADRs 0006–0010 registram os escopos local, compartilhado e de reconciliação finita/contínua implementados. Detalhes ainda não fechados aparecem nas consequências e no [registro de pendências](../pending-decisions.md). Propostas não devem ser promovidas a decisões apenas porque um exemplo as utiliza.
 
 | ADR | Decisão | Status |
 | --- | --- | --- |
@@ -13,5 +13,6 @@ Um ADR **aceito** registra uma direção estabelecida, não comprova por si só 
 | [0007](0007-shared-revisions-and-atomic-promotion.md) | Controle canônico, revisões duráveis e promoção manual atômica com CAS | Aceito e implementado; contrato do provedor a validar |
 | [0008](0008-checkpoint-resolution.md) | Resolução local de dois pais ligada ao checkpoint preservado | Aceito e implementado |
 | [0009](0009-finite-reconciliation.md) | Reconciliação finita, deduplicação e bloqueio conservador de fontes ausentes | Aceito e implementado no primeiro incremento da etapa 3 |
+| [0010](0010-local-continuous-reconciliation.md) | Acompanhamento local sequencial, backoff/jitter e interrupção para inspeção | Aceito e implementado no segundo incremento da etapa 3 |
 
 Data de registro: 2026-11-04. Para uma nova decisão, documentar contexto, alternativas relevantes, decisão, consequências e critérios que permitam revisá-la. Se uma decisão for substituída, manter o ADR anterior e apontar seu sucessor.

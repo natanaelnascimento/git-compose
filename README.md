@@ -4,7 +4,7 @@
 
 Componha branches de várias squads para homologar um conjunto de mudanças sem alterar as branches de origem. Cada composição parte de uma branch-base explícita, aplica fontes em ordem e preserva revisões rastreáveis. A publicação em uma branch estável permite aproveitar o CI/CD que a equipe já utiliza.
 
-**Estado atual:** CLI local com revisões, colaboração e reconciliação finita. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. O comando `reconcile` reutiliza snapshots existentes ou prepara uma nova candidata, sem promover. Polling contínuo, políticas automáticas, API, frontend e imagem de aplicação continuam planejados.
+**Estado atual:** CLI local com revisões, colaboração, reconciliação finita e acompanhamento contínuo. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. `reconcile` executa uma rodada; `watch` acompanha uma composição com intervalo, backoff e jitter. Ambos reutilizam snapshots existentes ou preparam uma nova candidata, sem promover. Políticas automáticas, API, frontend e imagem de aplicação continuam planejados.
 
 ## Executar a CLI
 
@@ -31,6 +31,15 @@ Para reconciliar uma composição compartilhada em uma execução local ou num j
 ```
 
 O comando termina após uma rodada. Sem mudanças, reutiliza uma revisão e mantém as refs remotas. Mudanças geram uma candidata preservada com CAS; ausência de base/fonte bloqueia a rodada. Veja [reconciliação e runner](docs/deployment/reconciliation.md) para estados, evidências e códigos de saída.
+
+Para acompanhar a mesma composição em primeiro plano:
+
+```sh
+./bin/git-compose watch --config installation.local.yaml --repository financeiro \
+  --composition hml-01-financeiro --interval 30s --max-backoff 5m --jitter 0.2
+```
+
+Cada rodada relê a definição remota e usa um workspace próprio. `--timeout` limita cada rodada; Ctrl+C encerra o acompanhamento. `--format json` emite um objeto por linha. Perda de CAS ou resultado de push desconhecido exigem inspeção e encerram o processo. Workspaces e relatórios são conservados a cada rodada; monitore o uso de disco. Consulte o [contrato contínuo](docs/deployment/reconciliation.md#acompanhamento-contínuo-local).
 
 ```sh
 go test ./...
