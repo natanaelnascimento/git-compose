@@ -9,6 +9,7 @@ internal/gitcli/               Processos Git, merges isolados, controle e push a
 internal/config/               Leitura e validação do YAML v1 e dos remotos
 internal/report/               Saída legível, JSON e gravação sem sobrescrita
 internal/workspace/            Estado gerenciado, IDs e limpeza limitada por execução
+internal/polling/              Agendamento sequencial, espera cancelável e backoff/jitter
 ```
 
 Testes ficam próximos aos pacotes. Integração em `internal/gitcli/client_test.go` cria remotos bare e clones temporários; a coordenação e recuperação são cobertas em `internal/gitcli/coordination_test.go`; a CLI tem testes de contrato em `cmd/git-compose/*_test.go`.

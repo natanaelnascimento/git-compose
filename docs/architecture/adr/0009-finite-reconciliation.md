@@ -30,4 +30,4 @@ O runner pode agendar preparações idempotentes sem servidor, banco ou credenci
 
 Uma observação Git não é leitura global atômica das branches, e fontes podem mudar depois dela. A promoção manual continua selecionando explicitamente um snapshot preservado, conforme o ADR-0007; o diagnóstico da rodada não modifica a elegibilidade de revisões antigas. Tags adulteradas e controle concorrente exigem reconciliação, sem força cega.
 
-Polling contínuo, jitter/backoff, agrupamento de várias composições, integração com MR, promoção/remoção automáticas e GC continuam pendentes. Não declarar a etapa 3 inteira concluída. Testes bare não comprovam permissões, transporte ou configuração de um provedor real.
+Na entrega deste incremento, polling contínuo e jitter/backoff ficaram pendentes; foram acrescentados separadamente no [ADR-0010](0010-local-continuous-reconciliation.md), mantendo `reconcile` finito. Agrupamento de várias composições, integração com MR, promoção/remoção automáticas e GC continuam pendentes. Não declarar a etapa 3 inteira concluída. Testes bare não comprovam permissões, transporte ou configuração de um provedor real.

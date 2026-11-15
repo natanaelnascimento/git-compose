@@ -1,6 +1,6 @@
 # Contribuindo
 
-O projeto tem CLI local, revisões compartilhadas, retomada de resolução e promoção manual implementadas. Propostas são bem-vindas como issues ou pull requests no repositório existente; não é necessário criar outra infraestrutura para participar.
+O projeto tem CLI local, revisões compartilhadas, retomada de resolução, promoção manual e reconciliação finita/contínua local implementadas. Propostas são bem-vindas como issues ou pull requests no repositório existente; não é necessário criar outra infraestrutura para participar.
 
 ## Preparar uma mudança
 
@@ -10,7 +10,7 @@ O projeto tem CLI local, revisões compartilhadas, retomada de resolução e pro
 4. Atualize um ADR quando mudar uma decisão arquitetural. Mantenha requisitos, exemplos, critérios de aceite e documentação de uso consistentes.
 5. Na descrição do PR, explique o comportamento resultante, a validação executada e limitações relevantes. Não declare testes que ainda não existem.
 
-Use Go 1.26+ e Git 2.39+. Execute `go test ./...`, `go test -race ./...`, `go vet ./...` e `go build -o bin/git-compose ./cmd/git-compose`. No macOS, use `TMPDIR=/private/tmp` quando o diretório temporário padrão atravessar symlinks. A estrutura está em [repository-structure.md](docs/development/repository-structure.md); os contratos entregues estão no [primeiro incremento](docs/development/first-increment.md) e no [guia de colaboração](docs/deployment/collaboration.md). Automação, servidor e interface exigem as próximas etapas.
+Use Go 1.26+ e Git 2.39+. Execute `go test ./...`, `go test -race ./...`, `go vet ./...` e `go build -o bin/git-compose ./cmd/git-compose`. No macOS, use `TMPDIR=/private/tmp` quando o diretório temporário padrão atravessar symlinks. A estrutura está em [repository-structure.md](docs/development/repository-structure.md); os contratos entregues estão no [primeiro incremento](docs/development/first-increment.md) e no [guia de colaboração](docs/deployment/collaboration.md). Políticas automáticas, servidor e interface exigem as próximas etapas.
 
 ## Fluxo de branches e pull requests
 

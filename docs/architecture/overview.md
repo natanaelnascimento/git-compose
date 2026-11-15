@@ -2,7 +2,7 @@
 
 ## Direção aceita
 
-Implementado hoje: CLI local, validação YAML v1, captura verificada de snapshot, merges isolados, relatórios, coordenação/revisões compartilhadas, resolução local, promoção manual e reconciliação finita. Servidor, acompanhamento contínuo e políticas automáticas continuam futuros. Veja os [ADRs](adr/README.md) para os contratos de cada incremento.
+Implementado hoje: CLI local, validação YAML v1, captura verificada de snapshot, merges isolados, relatórios, coordenação/revisões compartilhadas, resolução local, promoção manual, reconciliação finita e acompanhamento contínuo local. Servidor e políticas automáticas continuam futuros. Veja os [ADRs](adr/README.md) para os contratos de cada incremento.
 
 Monólito modular em Go, local-first e com servidor opcional. Composition Core concentra domínio e casos de uso; adaptadores lidam com Git CLI, configuração, armazenamento, HTTP e provedores. CLI, servidor e runner compartilham a mesma semântica.
 
@@ -48,7 +48,7 @@ Uma execução fixa a versão da definição e um vetor de SHAs observados. `git
 
 ## Reconciliação e concorrência
 
-Reconciliar é comparar a definição e seus SHAs com revisões preservadas. A rodada finita do [ADR-0009](adr/0009-finite-reconciliation.md) reutiliza snapshots, prepara novas candidatas com CAS e bloqueia fontes ausentes sem promover. Polling local/servidor, intervalos, backoff, jitter e agrupamento de consultas permanecem futuros. Uma falha de rede não prova exclusão de branch. Webhook será apenas um sinal para antecipar essa mesma reconciliação.
+Reconciliar é comparar a definição e seus SHAs com revisões preservadas. A rodada finita do [ADR-0009](adr/0009-finite-reconciliation.md) reutiliza snapshots, prepara novas candidatas com CAS e bloqueia fontes ausentes sem promover. `watch` agenda rodadas sequenciais com intervalo/backoff/jitter e timeout por rodada, conforme o [ADR-0010](adr/0010-local-continuous-reconciliation.md). Cada rodada relê o controle e usa workspace próprio; concorrência de escrita ou resultado desconhecido encerram o acompanhamento para inspeção. Polling no servidor e agrupamento de consultas permanecem futuros. Uma falha de rede não prova exclusão de branch. Webhook será apenas um sinal para antecipar essa mesma reconciliação.
 
 Execuções paralelas usam workspaces próprios. Um cache de objetos compartilhado precisa serializar mutações locais ou ser adiado em favor de clones isolados. Locks locais ou de PostgreSQL reduzem colisões em uma instalação, mas não coordenam outras máquinas. A proteção final de escrita está no remoto via CAS; geração/ID de execução impede um worker atrasado de promover trabalho obsoleto.
 

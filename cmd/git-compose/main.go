@@ -27,6 +27,7 @@ Uso:
   git-compose inspect --config instalação.yaml --repository alias
   git-compose prepare --config instalação.yaml --repository alias --composition id
   git-compose reconcile --config instalação.yaml --repository alias --composition id
+  git-compose watch --config instalação.yaml --repository alias --composition id [opções]
   git-compose promote --config instalação.yaml --repository alias --revision id --expected SHA
   git-compose resume --config instalação.yaml --repository alias --revision id --resolution-repository caminho --resolution-commit SHA
 
@@ -38,8 +39,14 @@ Opções de compose:
   --timeout duração              Limite total, ex.: 5m ou 30s (padrão: 5m)
 
 compose, prepare, reconcile e resume gravam report.json no diretório exclusivo da execução.
+watch grava report.json por rodada iniciada após a leitura do controle remoto.
 reconcile executa uma rodada, reutiliza snapshots existentes e nunca promove.
-compose é apenas local. share/prepare/reconcile/resume/promote podem escrever no remoto selecionado.
+watch acompanha uma composição até cancelamento; --timeout limita cada rodada.
+  --interval duração             Espera entre rodadas (padrão: 30s; mínimo: 1s)
+  --max-backoff duração          Teto de espera em falhas (padrão: 5m; >= intervalo)
+  --jitter fração               Redução aleatória da espera (padrão: 0.2; >= 0 e < 1)
+watch --format json emite um objeto por linha; promoção continua manual.
+compose é apenas local. share/prepare/reconcile/watch/resume/promote podem escrever no remoto selecionado.
 Comandos compartilhados aceitam --format text|json e --timeout (padrão: 5m).
 Saídas: 0 sucesso; 1 conflito; 2 entrada inválida; 3 falha operacional; 130 cancelado.
 Comandos compartilhados: 4 exige intervenção (concorrência, destino, revisão ou entrada ausente).
@@ -56,6 +63,8 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	switch args[0] {
+	case "watch":
+		return executeWatch(ctx, args, stdout, stderr)
 	case "share", "inspect", "prepare", "reconcile", "promote", "resume":
 		return executeShared(ctx, args, stdout, stderr)
 	}

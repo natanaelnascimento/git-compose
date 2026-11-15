@@ -1,6 +1,6 @@
 # Estratégia de testes
 
-**Estado atual:** testes Go de domínio, configuração, workspace, relatórios, CLI e integração Git implementados para as etapas 1 e 2 e para a reconciliação finita da etapa 3. Incluem coordenação, revisões, resolução, CAS e deduplicação. A matriz abaixo também registra os cenários das etapas futuras. Os testes verificam o Git Compose, não os builds ou testes de negócio dos sistemas compostos.
+**Estado atual:** testes Go de domínio, configuração, workspace, relatórios, CLI, polling e integração Git implementados para as etapas 1 e 2 e para a reconciliação finita/contínua local da etapa 3. Incluem coordenação, revisões, resolução, CAS e deduplicação. A matriz abaixo também registra os cenários das etapas futuras. Os testes verificam o Git Compose, não os builds ou testes de negócio dos sistemas compostos.
 
 ## Abordagem
 
@@ -60,5 +60,7 @@ A etapa 1 foi validada em Linux com Go 1.26.10/Git 2.52.0; a etapa 2 foi validad
 A suíte compartilhada valida CAS de dois clientes, corrida da definição durante push, propriedade de destino, recusa de non-fast-forward protegido, exigência de atomicidade, resposta perdida sem push repetido, retenção após exclusão de fontes/GC e limpeza local, tags adulteradas, resolução com pais exatos e bloqueio por fonte/definição alterada. Confere árvores, pais, refs e a separação entre preservar e publicar. Resultados idênticos não avançam metadados de publicação.
 
 A reconciliação finita cobre SHA-1/SHA-256, reutilização entre instalações sem novos merges/fetch de branches, avanço/divergência de fonte, avanço de base, nova versão da definição, remoção explícita de fonte, checkpoint reutilizado e preferência por resolução pronta. Testa ausência com integração por ancestralidade, falta de prova e base ausente, preservando refs/publicação/snapshots; distingue acesso e cancelamento de exclusão. Dois clientes com o mesmo controle produzem uma única revisão canônica. A CLI verifica relatórios, códigos de saída e ausência de promoção. Relógios de clientes não são usados como ordem de escrita: o relatório identifica a revisão de referência usada na análise.
+
+O agendador é testado com espera e aleatoriedade controladas para verificar crescimento/teto/reset do backoff, jitter, durações próximas ao limite, ausência de sobreposição e cancelamento. Testes CLI de `watch` com Git bare verificam rodadas sem alteração de refs, avanço de fonte, nova versão da definição, ausência e restauração de fonte, conflito sem checkpoints duplicados, queda/retorno do remoto, JSON Lines, relatórios exclusivos e cancelamento. A política de falhas verifica que CAS perdido, push desconhecido, tag incompatível e falha de relatório encerram o acompanhamento; os testes Git existentes continuam verificando o protocolo de CAS e preservação. `watch` também é exercitado com saída indisponível e argumentos inválidos sem exposição de valores.
 
 CAS em remoto bare testa o protocolo Git básico. Proteções de tags, permissão de força e atomicidade devem receber testes de contrato num provedor de teste antes da liberação da integração. Testes locais não comprovam a configuração do GitLab de cada instalação.

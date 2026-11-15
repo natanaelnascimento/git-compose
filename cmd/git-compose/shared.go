@@ -127,6 +127,13 @@ func executeShared(ctx context.Context, args []string, stdout, stderr io.Writer)
 			return 2
 		}
 	}
+	if command == "reconcile" {
+		run, r, err := reconcileRound(ctx, installation, repository, compositionID, *timeout)
+		if err != nil {
+			return sharedError(stderr, err)
+		}
+		return saveSharedReport(run, r, *format, stdout, stderr)
+	}
 	run, err := workspace.Create(installation.StateDirectory)
 	if err != nil {
 		return sharedError(stderr, err)
@@ -139,9 +146,6 @@ func executeShared(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return sharedError(stderr, err)
 	}
 	switch command {
-	case "reconcile":
-		r := composition.Reconcile(ctx, git, control, composition.ReconcileRequest{RunID: run.ID, Composition: compositionID, Remote: remote, Workspace: run.Repository})
-		return saveSharedReport(run, r, *format, stdout, stderr)
 	case "share":
 		control, err = composition.Share(ctx, git, remote, control, definition, target, expected, run.ID)
 	case "promote":
@@ -257,6 +261,28 @@ func executeShared(ctx context.Context, args []string, stdout, stderr io.Writer)
 	return 0
 }
 
+// Each call owns its timeout, workspace and newly read canonical control. The
+// finite command and continuous scheduler use exactly the same reconciliation.
+func reconcileRound(ctx context.Context, installation config.Installation, repository, compositionID string, timeout time.Duration) (workspace.Run, composition.Report, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return workspace.Run{}, composition.Report{}, err
+	}
+	run, err := workspace.Create(installation.StateDirectory)
+	if err != nil {
+		return run, composition.Report{}, err
+	}
+	git := gitcli.New(run.Directory)
+	remote := installation.Remote(repository)
+	control, err := git.ReadControl(ctx, remote)
+	if err != nil {
+		return run, composition.Report{}, err
+	}
+	r := composition.Reconcile(ctx, git, control, composition.ReconcileRequest{RunID: run.ID, Composition: compositionID, Remote: remote, Workspace: run.Repository})
+	return run, r, nil
+}
+
 func sortedTargets(c composition.Control) []string {
 	keys := make([]string, 0, len(c.Targets))
 	for key := range c.Targets {
@@ -267,15 +293,11 @@ func sortedTargets(c composition.Control) []string {
 }
 
 func saveSharedReport(run workspace.Run, r composition.Report, format string, stdout, stderr io.Writer) int {
-	if info, err := os.Stat(run.Repository); err == nil {
-		r.WorkspaceRetained = info.IsDir()
-	}
-	r.ReportPath = filepath.Join(run.Directory, "report.json")
-	if err := report.Save(r.ReportPath, r); err != nil {
-		fmt.Fprintln(stderr, "Não foi possível salvar relatório local; consulte inspect para verificar preservação remota.")
+	r, err := persistSharedReport(run, r)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
 		return 3
 	}
-	var err error
 	if format == "json" {
 		err = report.WriteJSON(stdout, r)
 	} else {
@@ -284,6 +306,22 @@ func saveSharedReport(run workspace.Run, r composition.Report, format string, st
 	if err != nil {
 		return 3
 	}
+	return sharedReportCode(r)
+}
+
+func persistSharedReport(run workspace.Run, r composition.Report) (composition.Report, error) {
+	if info, err := os.Stat(run.Repository); err == nil {
+		r.WorkspaceRetained = info.IsDir()
+	}
+	r.ReportPath = filepath.Join(run.Directory, "report.json")
+	if err := report.Save(r.ReportPath, r); err != nil {
+		r.ReportPath = ""
+		return r, fmt.Errorf("não foi possível salvar relatório local; consulte inspect para verificar preservação remota")
+	}
+	return r, nil
+}
+
+func sharedReportCode(r composition.Report) int {
 	if r.State == "ready" {
 		return 0
 	}

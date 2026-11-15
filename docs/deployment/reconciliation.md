@@ -1,4 +1,4 @@
-# Reconciliação finita e runner
+# Reconciliação local e runner
 
 Disponível no primeiro incremento da etapa 3. O comando `reconcile` lê uma definição já compartilhada, compara entradas remotas com revisões preservadas e termina após uma rodada. Usa o mesmo Core, workspaces exclusivos e preservação atômica com CAS da [colaboração](collaboration.md). Não promove revisões.
 
@@ -49,4 +49,39 @@ O workspace de uma revisão reutilizada contém objetos para inspeção, sem che
 
 O mesmo comando pode ser executado manualmente ou por um job agendado. O CI fornece binário, Git, configuração e credenciais para ler controle/entradas e preservar revisões. Trate saídas 1 e 4 como necessidade de intervenção, e retenha o relatório como artefato conforme o ambiente. O Git Compose não cria o agendamento, não inicia daemon e não executa builds/deploys.
 
-Não há promoção automática, remoção automática de fontes, coleta de revisões ou dependência de GitLab. Intervalo, backoff/jitter e políticas contínuas continuam em D-07. A captura tem limite de três tentativas; o timeout total padrão continua `5m`. O protocolo e os limites de 8 MiB seguem a colaboração. A [decisão](../architecture/adr/0009-finite-reconciliation.md) registra o escopo e os trade-offs.
+Não há promoção automática, remoção automática de fontes, coleta de revisões ou dependência de GitLab. A captura tem limite de três tentativas; o timeout total padrão de `reconcile` continua `5m`. O protocolo e os limites de 8 MiB seguem a colaboração. A [decisão finita](../architecture/adr/0009-finite-reconciliation.md) registra o escopo e os trade-offs.
+
+## Acompanhamento contínuo local
+
+`watch` acompanha uma composição já compartilhada, em primeiro plano, até cancelamento ou uma falha que exija inspeção:
+
+```sh
+./bin/git-compose watch --config installation.local.yaml --repository financeiro \
+  --composition hml-01-financeiro --interval 30s --max-backoff 5m --jitter 0.2 \
+  --timeout 5m --format json
+```
+
+A primeira rodada começa imediatamente. As seguintes começam depois da conclusão da anterior e da espera calculada; não se sobrepõem nem acumulam atrasos. Cada uma relê o controle/definição no remoto, usa o mesmo `Reconcile`, preserva com CAS e mantém seu próprio workspace/relatório. O YAML v1 não muda. Catálogo e caminhos locais são carregados no início; reinicie o processo após alterar a configuração de instalação.
+
+| Opção | Padrão | Contrato |
+| --- | --- | --- |
+| `--interval` | `30s` | Espera após sucesso, conflito ou ausência; mínimo `1s` |
+| `--max-backoff` | `5m` | Teto de espera após falhas operacionais; deve ser >= intervalo |
+| `--jitter` | `0.2` | Reduz a espera por fração aleatória de 0 até o valor; finito, >= 0 e < 1; `0` desativa |
+| `--timeout` | `5m` | Limite de cada rodada, incluindo leitura do controle; não limita a sessão inteira |
+
+Sucesso, conflito e ausência de base/fonte/definição mantêm o intervalo normal. Conflito pode ser resolvido por outro cliente; uma definição ausente pode ser compartilhada depois. Falhas `git_failed`, `timeout` e `snapshot_changed` dobram o backoff, limitado pelo teto. A primeira falha espera `min(2 × intervalo, teto)`; uma rodada sem essas falhas reinicia o backoff. O jitter padrão mantém a espera entre 80% e 100% do valor calculado. Se aumentar `--interval` além de `5m`, aumente também `--max-backoff`.
+
+Cada retentativa começa pela leitura do controle remoto. Perda de CAS, proteção/permissão recusando push, resultado de push desconhecido, metadados incompatíveis, erro de relatório ou outra falha fora da lista acima encerram `watch` com o código correspondente. Use `inspect` antes de decidir reiniciar. Não há repetição automática do push anterior nem promoção automática.
+
+Em texto, cada relatório é seguido por número/saída da rodada e próxima espera ou encerramento. Em JSON, a saída é **JSON Lines**, um objeto compacto por rodada:
+
+```json
+{"round":2,"exitCode":3,"nextDelay":"1m0s","failure":{"code":"git_failed","message":"Git falhou ao consultar refs; verifique acesso, conectividade, espaço em disco e versão do Git"}}
+```
+
+O exemplo mostra falha de leitura antes de obter o controle, com jitter desativado: não há relatório de candidata nesse caso. Quando disponível, `report` contém o relatório v1 completo e `reportPath` aponta para sua cópia local. `exitCode` descreve a rodada; 1 e 4 nos eventos de conflito e ausência não encerram a sessão. `nextDelay` aparece quando haverá nova espera, que pode ser interrompida por sinal. O bloco de evento não é publicado no controle Git.
+
+Ctrl+C e SIGTERM cancelam também a espera e retornam 130 quando o resultado é conhecido. Interrupção durante push pode encerrar com 3 por resultado desconhecido. Falha ao escrever a saída encerra com 3; a revisão pode já ter sido preservada, então confira o remoto. Reiniciar deduplica usando o estado remoto, sem cursor local.
+
+Cada rodada conserva workspace e relatório, mesmo sem mudanças. Monitore o disco e encerre o acompanhamento antes de limpar execuções locais manualmente; não existe GC automático. Erro genérico de Git pode representar rede, permissões ou capacidade e continuar com backoff até intervenção. Agrupamento de composições, cache compartilhado, MR, servidor e políticas automáticas continuam pendentes. O runner de CI pode seguir com `reconcile` finito. O [ADR-0010](../architecture/adr/0010-local-continuous-reconciliation.md) registra as decisões deste incremento.

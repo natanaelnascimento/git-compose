@@ -37,4 +37,4 @@ Em conflito, a saída inclui último commit válido, posição/SHA da fonte e ca
 
 ## Trabalho deliberadamente posterior
 
-O comando `compose` mantém o contrato exclusivamente local descrito nesta etapa. Preservação, retomada e promoção manual foram acrescentadas como comandos separados na etapa 2, conforme o [guia de colaboração](../deployment/collaboration.md). Políticas automáticas e polling continuam posteriores.
+O comando `compose` mantém o contrato exclusivamente local descrito nesta etapa. Preservação, retomada e promoção manual foram acrescentadas como comandos separados na etapa 2, conforme o [guia de colaboração](../deployment/collaboration.md). Na etapa 3, `reconcile` e `watch` acrescentam reconciliação finita e polling local, conforme o [contrato de reconciliação](../deployment/reconciliation.md). Políticas automáticas continuam posteriores.
