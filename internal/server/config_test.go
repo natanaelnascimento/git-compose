@@ -1,0 +1,50 @@
+package server
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestSettingsSecretsScopesAndRelativePaths(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("TEST_SERVER_DATABASE", "postgres://private-credential@localhost/test")
+	t.Setenv("TEST_SERVER_TOKEN", strings.Repeat("secret", 8))
+	installation := "schemaVersion: 1\nrepositories:\n  - id: app\n    remote: ./remote.git\n"
+	if err := os.WriteFile(filepath.Join(dir, "installation.yaml"), []byte(installation), 0600); err != nil {
+		t.Fatal(err)
+	}
+	original := "schemaVersion: 1\ninstallation: installation.yaml\ndatabaseEnvironment: TEST_SERVER_DATABASE\ntokenEnvironment: TEST_SERVER_TOKEN\nscopes:\n  - repository: app\n    composition: hml\n    target: compose/hml\n"
+	path := filepath.Join(dir, "server.yaml")
+	load := func(data string) (Settings, error) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return LoadSettings(path)
+	}
+	s, err := load(original)
+	if err != nil || s.Listen != "127.0.0.1:8080" || s.Installation.Remote("app") != filepath.Join(dir, "remote.git") || s.TimeoutSeconds != 300 {
+		t.Fatalf("%+v %v", s, err)
+	}
+	for _, data := range []string{
+		original + "unknown: true\n", original + "---\n{}", original + "timeoutSeconds: -1\n",
+		original + "listen: localhost:8080\n", strings.Replace(original, "repository: app", "repository: absent", 1),
+		strings.Replace(original, "target: compose/hml", "target: git-compose/control", 1),
+		original + "  - repository: app\n    composition: hml\n    target: compose/other\n",
+	} {
+		_, err := load(data)
+		if err == nil {
+			t.Fatalf("accepted invalid settings: %s", data)
+		}
+		if strings.Contains(fmt.Sprint(err), "private-credential") {
+			t.Fatal("secret leaked")
+		}
+	}
+	t.Setenv("TEST_SERVER_TOKEN", "short")
+	if _, err = load(original); err == nil {
+		t.Fatal("accepted weak token")
+	}
+}

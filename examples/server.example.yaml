@@ -1,0 +1,13 @@
+# Servidor opcional: registre a composição por `share` antes de iniciá-lo.
+schemaVersion: 1
+installation: installation.local.yaml
+listen: 127.0.0.1:8080
+databaseEnvironment: GIT_COMPOSE_DATABASE_URL
+tokenEnvironment: GIT_COMPOSE_API_TOKEN
+timeoutSeconds: 300
+# O token de operador dá acesso apenas aos escopos abaixo.
+# O destino deve corresponder à definição canônica no Git.
+scopes:
+  - repository: financeiro
+    composition: hml-01-financeiro
+    target: compose/hml-01/financeiro

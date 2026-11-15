@@ -4,6 +4,8 @@
 
 ```text
 cmd/git-compose/               Entrada da CLI, flags e composição de dependências
+cmd/git-compose-server/        Entrada do servidor opcional
+internal/server/               API net/http, adaptador SQL/pgx, fila e worker
 internal/composition/          Domínio, snapshot, revisão, resolução e promoção manual/automática opt-in
 internal/gitcli/               Processos Git, merges isolados, controle e push atômico/CAS
 internal/gitlab/               Leitura opcional de metadados MR, sem escrita ou política de remoção
@@ -15,18 +17,18 @@ internal/polling/              Agendamento sequencial, espera cancelável e back
 
 Testes ficam próximos aos pacotes. Integração em `internal/gitcli/client_test.go` cria remotos bare e clones temporários; a coordenação e recuperação são cobertas em `internal/gitcli/coordination_test.go`; a CLI tem testes de contrato em `cmd/git-compose/*_test.go`.
 
-O Core não importa `gitcli`, YAML ou bibliotecas de UI/banco; define portas pequenas para composição, coordenação e importação de resolução no ponto de consumo. O fluxo exclusivamente local não ganha operações de push. Adaptadores dependem dos tipos do Core. Não há bibliotecas públicas em `pkg/`, banco ou API. O módulo é `github.com/natanaelnascimento/git-compose`, com Go mínimo 1.26; YAML v3 é a única dependência direta. CLI usa flags padrão, conforme o [ADR-0006](../architecture/adr/0006-local-cli-contract.md).
+O Core não importa `gitcli`, YAML ou bibliotecas de UI/banco; define portas pequenas para composição, coordenação e importação de resolução no ponto de consumo. O fluxo exclusivamente local não ganha operações de push. Adaptadores dependem dos tipos do Core. Não há bibliotecas públicas em `pkg/`. API e PostgreSQL ficam no adaptador opcional `internal/server`, sem dependência da CLI. O módulo é `github.com/natanaelnascimento/git-compose`, com Go mínimo 1.26; YAML v3 e pgx v5 (apenas servidor) são as dependências diretas. CLI usa flags padrão, conforme o [ADR-0006](../architecture/adr/0006-local-cli-contract.md).
 
 ## Documentação e operação
 
 - `.agents/skills/`: instruções próprias para testes Git, arquitetura e design.
 - `docs/`: produto, arquitetura/ADRs, desenvolvimento, design e operação.
 - `examples/`: YAML v1 consumido pela CLI, com domínios reservados.
-- `deploy/docker/`: template conceitual do servidor futuro, sem imagem executável.
+- `deploy/docker/`: Docker Compose executável e configurações de servidor/instalação.
 - `tests/README.md`: entrada para a estratégia de testes.
 
-Estado em `.git-compose/`, binários em `bin/` e fixtures de runtime não são versionados. `go.mod`/`go.sum` registram as dependências reais; não há `package.json`, Dockerfile ou pipeline fictício.
+Estado em `.git-compose/`, binários em `bin/` e fixtures de runtime não são versionados. `go.mod`/`go.sum` registram as dependências reais; Dockerfile constrói os binários reais; não há `package.json` ou pipeline fictício.
 
 ## Crescimento posterior
 
-API, workers, persistência PostgreSQL, eventos GitLab e frontend em `web/` surgem quando seus casos de uso entrarem no roadmap. Servidor e runner reutilizam o Core, sem copiar a lógica da CLI. Não decidir uma árvore completa de pacotes ou schemas de banco antes desses incrementos.
+API, worker e persistência PostgreSQL estão implementados no primeiro incremento do servidor. Polling central, eventos GitLab e frontend em `web/` surgem nos próximos incrementos. Servidor e runner reutilizam o Core, sem copiar a lógica da CLI. Não decidir uma árvore completa de pacotes ou schemas de banco antes desses incrementos.

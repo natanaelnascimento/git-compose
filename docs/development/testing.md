@@ -1,6 +1,6 @@
 # Estratégia de testes
 
-**Estado atual:** testes Go de domínio, configuração, workspace, relatórios, CLI, polling e integração Git implementados para as etapas 1 e 2 e para a reconciliação finita/contínua local da etapa 3. Incluem coordenação, revisões, resolução, CAS e deduplicação. A matriz abaixo também registra os cenários das etapas futuras. Os testes verificam o Git Compose, não os builds ou testes de negócio dos sistemas compostos.
+**Estado atual:** testes Go de domínio, configuração, workspace, relatórios, CLI, polling e integração Git implementados para as etapas 1 e 2 e para a reconciliação finita/contínua local da etapa 3. Incluem coordenação, revisões, resolução, CAS e deduplicação. O primeiro incremento do servidor acrescenta testes HTTP e integração opt-in com PostgreSQL real. A matriz abaixo também registra os cenários das etapas futuras. Os testes verificam o Git Compose, não os builds ou testes de negócio dos sistemas compostos.
 
 ## Abordagem
 
@@ -44,7 +44,7 @@ Commit SHA idêntico só deve ser exigido em fixture que controla todos os metad
 
 ## Ferramentas e execução
 
-A suíte usa a biblioteca padrão Go e Git real, sem serviços externos. Execute com Go 1.26+ e Git 2.39+:
+A suíte padrão usa testes Go e Git real; os testes PostgreSQL do servidor são opt-in e exigem um banco temporário separado. Execute com Go 1.26+ e Git 2.39+:
 
 ```sh
 go test ./...
@@ -70,3 +70,27 @@ O terceiro incremento da etapa 3 testa promoção automática opt-in com Git bar
 O quarto incremento da etapa 3 cobre evidência MR opcional: testes HTTP/TLS locais verificam projeto, branches, forks, estado integrado, head, paginação limitada, respostas inválidas/grandes, 401/403/404/429/5xx, recusa de redirect e credencial ausente. Testes Git bare comprovam squash/rebase com SHA correlacionado, resultado não ancestral/ausente, head diferente, ausência de snapshot/base e cancelamento. Conferem refs, checkout, definição e publicação preservados. O teste da rodada CLI conecta o adaptador HTTP ao relatório persistido e conserva saída 4 em modo automático. Os testes não acessam GitLab real nem comprovam suas ACLs/proteções.
 
 O quinto incremento testa remoção opt-in com Git bare: SHA-1/SHA-256, modos manual/automático, ordem restante, última fonte e snapshot só da base, repetição sem escrita, recuperação dos objetos antigos, conflito com nova definição, prova de todos os snapshots vigentes, ausência de snapshot/base, squash correlacionado e evidência inconclusiva. Corridas reintroduzem fonte, mudam base/fontes restantes/definição, cancelam e provocam falha de composição. Dois clientes conferem CAS com um vencedor; CLI verifica política canônica, padrão de bloqueio, valores inválidos, relatório salvo, acompanhamento e definição vazia explícita.
+
+
+## Servidor opcional
+
+Testes HTTP/configuração rodam na suíte padrão. Para executar os testes de fila,
+restart, migrações e fluxo API/worker com PostgreSQL 17 e Git bare reais, forneça
+`GIT_COMPOSE_TEST_DATABASE_URL` pelo ambiente e rode:
+
+```sh
+go test -v ./internal/server
+go test -race ./...
+go vet ./...
+go build -o bin/git-compose-server ./cmd/git-compose-server
+```
+
+A URL deve apontar para um PostgreSQL temporário de teste, com criação de schemas.
+Cada teste usa e remove seu schema; nunca use banco operacional. O lock de instância
+é exclusivo por banco, então esses testes não rodam em paralelo entre processos
+contra o mesmo banco. Sem a variável, os testes SQL são explicitamente ignorados.
+Cobrem idempotência concorrente, payload incompatível, exclusão por repositório, perda da conexão de lock,
+shutdown/restart real, filtragem de escopo,
+schema incompatível, restart sem replay de running e preservação de queued.
+Integração API/worker verifica fontes intactas, árvore composta, ausência de
+publicação no modo manual, promoção real e recusa de CAS obsoleto.

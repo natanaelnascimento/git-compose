@@ -1,0 +1,7 @@
+schemaVersion: 1
+repositories:
+  - id: financeiro
+    remote: https://git.example.com/equipe/financeiro.git
+stateDirectory: /var/lib/git-compose
+# Credenciais Git precisam ser fornecidas ao usuário 10001 por mecanismo externo.
+# Nunca inserir tokens em URLs ou neste YAML.

@@ -1,0 +1,10 @@
+schemaVersion: 1
+installation: /etc/git-compose/installation.yaml
+listen: 0.0.0.0:8080
+databaseEnvironment: GIT_COMPOSE_DATABASE_URL
+tokenEnvironment: GIT_COMPOSE_API_TOKEN
+timeoutSeconds: 300
+scopes:
+  - repository: financeiro
+    composition: hml-01-financeiro
+    target: compose/hml-01/financeiro
