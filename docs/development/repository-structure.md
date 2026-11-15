@@ -4,7 +4,7 @@
 
 ```text
 cmd/git-compose/               Entrada da CLI, flags e composição de dependências
-internal/composition/          Domínio, snapshot, revisão, resolução e promoção manual
+internal/composition/          Domínio, snapshot, revisão, resolução e promoção manual/automática opt-in
 internal/gitcli/               Processos Git, merges isolados, controle e push atômico/CAS
 internal/config/               Leitura e validação do YAML v1 e dos remotos
 internal/report/               Saída legível, JSON e gravação sem sobrescrita

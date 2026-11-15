@@ -9,11 +9,23 @@ import (
 // Reconciliation is local evidence. Preserve removes it from canonical metadata
 // so shared JSON v1 and the original revision's snapshot remain unchanged.
 type Reconciliation struct {
-	Reused           bool          `json:"reused"`
+	Reused           bool                  `json:"reused"`
+	PreviousRevision string                `json:"previousRevision,omitempty"`
+	ObservedAt       time.Time             `json:"observedAt,omitzero"`
+	ObservedInputs   []Input               `json:"observedInputs,omitempty"`
+	Changes          []InputChange         `json:"changes"`
+	Publication      *AutomaticPublication `json:"publication,omitempty"`
+}
+
+// AutomaticPublication is local evidence; preserved revision metadata remains
+// independent of whether a later publication succeeds.
+type AutomaticPublication struct {
+	State            string        `json:"state"`
+	Target           string        `json:"target"`
+	Revision         string        `json:"revision,omitempty"`
 	PreviousRevision string        `json:"previousRevision,omitempty"`
+	Changes          []InputChange `json:"changes,omitempty"`
 	ObservedAt       time.Time     `json:"observedAt,omitzero"`
-	ObservedInputs   []Input       `json:"observedInputs,omitempty"`
-	Changes          []InputChange `json:"changes"`
 }
 
 type InputChange struct {
@@ -37,7 +49,7 @@ type ReconcileRequest struct {
 }
 
 // Reconcile performs one finite round against canonical state. It can preserve
-// a candidate with the existing atomic CAS protocol, but never promotes one.
+// a candidate and, only under the canonical automatic policy, promote it.
 func Reconcile(ctx context.Context, git ReconciliationGit, control Control, req ReconcileRequest) (report Report) {
 	d, err := DefinitionAt(control, req.Composition)
 	request := Request{RunID: req.RunID, Definition: d.Definition, DefinitionVersion: d.Version, Remote: req.Remote, Workspace: req.Workspace}
@@ -132,6 +144,7 @@ func Reconcile(ctx context.Context, git ReconciliationGit, control Control, req 
 		report.ControlVersion, report.RevisionID, report.Preserved = control.Version, match.ID, true
 		report.Reconciliation = details
 		report.Reconciliation.Reused = true
+		automaticPromote(ctx, git, control, req, &report)
 		return
 	}
 	composeCaptured(ctx, git, request, &report, observed)
@@ -143,6 +156,7 @@ func Reconcile(ctx context.Context, git ReconciliationGit, control Control, req 
 			return
 		}
 		report.ControlVersion, report.RevisionID, report.Preserved = next.Version, req.RunID, true
+		automaticPromote(ctx, git, next, req, &report)
 	}
 	return
 }

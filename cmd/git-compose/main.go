@@ -40,12 +40,14 @@ Opções de compose:
 
 compose, prepare, reconcile e resume gravam report.json no diretório exclusivo da execução.
 watch grava report.json por rodada iniciada após a leitura do controle remoto.
-reconcile executa uma rodada, reutiliza snapshots existentes e nunca promove.
+reconcile executa uma rodada e reutiliza snapshots existentes.
+share --mode manual|automatic configura promoção (padrão: manual).
+reconcile/watch promovem apenas no modo automatic; prepare/resume só preservam.
 watch acompanha uma composição até cancelamento; --timeout limita cada rodada.
   --interval duração             Espera entre rodadas (padrão: 30s; mínimo: 1s)
   --max-backoff duração          Teto de espera em falhas (padrão: 5m; >= intervalo)
   --jitter fração               Redução aleatória da espera (padrão: 0.2; >= 0 e < 1)
-watch --format json emite um objeto por linha; promoção continua manual.
+watch --format json emite um objeto por linha; consulte o modo com inspect.
 compose é apenas local. share/prepare/reconcile/watch/resume/promote podem escrever no remoto selecionado.
 Comandos compartilhados aceitam --format text|json e --timeout (padrão: 5m).
 Saídas: 0 sucesso; 1 conflito; 2 entrada inválida; 3 falha operacional; 130 cancelado.

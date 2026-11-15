@@ -29,7 +29,7 @@ func share(t *testing.T, f *fixture, sources ...string) composition.Control {
 	g := f.client()
 	c := readControl(t, f, g)
 	d := composition.Definition{SchemaVersion: 1, ID: "sample", Repository: "local-alias", Base: "main", Sources: sources}
-	next, err := composition.Share(sharedContext, g, f.remote, c, d, "compose/hml-01/app", c.Version, filepath.Base(g.runDirectory))
+	next, err := composition.Share(sharedContext, g, f.remote, c, d, "compose/hml-01/app", "manual", c.Version, filepath.Base(g.runDirectory))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,10 +119,10 @@ func TestTwoInstallationsCASDefinitionAndPromotion(t *testing.T) {
 	a, b := f.client(), f.client()
 	ca, cb := readControl(t, f, a), readControl(t, f, b)
 	d := ca.Definitions["sample"].Definition
-	if _, err := composition.Share(sharedContext, a, f.remote, ca, d, "compose/hml-01/app", c.Version, "edit-a"); err != nil {
+	if _, err := composition.Share(sharedContext, a, f.remote, ca, d, "compose/hml-01/app", "manual", c.Version, "edit-a"); err != nil {
 		t.Fatal(err)
 	}
-	_, err := composition.Share(sharedContext, b, f.remote, cb, d, "compose/hml-01/app", c.Version, "edit-b")
+	_, err := composition.Share(sharedContext, b, f.remote, cb, d, "compose/hml-01/app", "manual", c.Version, "edit-b")
 	requireCode(t, err, "concurrent_update")
 	_, first, _ := prepareShared(t, f)
 	f.git(f.seed, "checkout", "one")
@@ -422,7 +422,7 @@ func TestSharedRefBoundariesAndRevisionIdempotence(t *testing.T) {
 		c := readControl(t, f, g)
 		d := composition.Definition{SchemaVersion: 1, ID: "sample", Repository: "local", Base: "main", Sources: []string{"one"}}
 		before := f.git(f.remote, "show-ref")
-		_, err := composition.Share(sharedContext, g, f.remote, c, d, target, "absent", "invalid-target")
+		_, err := composition.Share(sharedContext, g, f.remote, c, d, target, "manual", "absent", "invalid-target")
 		requireCode(t, err, "invalid_input")
 		if before != f.git(f.remote, "show-ref") {
 			t.Fatal("invalid destination wrote refs")
