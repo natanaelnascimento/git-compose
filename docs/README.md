@@ -1,6 +1,6 @@
 # Documentação do Git Compose
 
-Documentação do produto e de sua evolução incremental. CLI local, compartilhamento, revisões, retomada, promoção manual e reconciliação finita/contínua local estão implementados. Promoção automática opt-in está disponível na reconciliação; remoção automática de fontes, servidor e interface continuam planejados. Comece pelo [README](../README.md), pelo [contrato local](deployment/local.md) e pelo [guia de colaboração](deployment/collaboration.md).
+Documentação do produto e de sua evolução incremental. CLI local, compartilhamento, revisões, retomada, promoção manual e reconciliação finita/contínua local estão implementados. Promoção automática opt-in e diagnóstico MR opcional de GitLab estão disponíveis na reconciliação; remoção automática de fontes, servidor e interface continuam planejados. Comece pelo [README](../README.md), pelo [contrato local](deployment/local.md) e pelo [guia de colaboração](deployment/collaboration.md).
 
 ## Produto
 

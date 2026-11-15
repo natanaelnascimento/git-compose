@@ -90,6 +90,12 @@ func WriteText(w io.Writer, r composition.Report) error {
 				text += "; integração=" + change.Integration
 			}
 			text += "\n"
+			if evidence := change.MergeRequests; evidence != nil {
+				text += fmt.Sprintf("  Evidência MR: %s; observada em %s\n", evidence.State, evidence.ObservedAt.Format("2006-01-02T15:04:05Z07:00"))
+				for _, mr := range evidence.Requests {
+					text += fmt.Sprintf("    %q !%d: fonte=%s; merge=%s; squash=%s\n", mr.Project, mr.Number, mr.SourceSHA, mr.MergeCommit, mr.SquashCommit)
+				}
+			}
 		}
 	}
 	_, err := io.WriteString(w, text)

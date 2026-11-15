@@ -6,6 +6,7 @@
 cmd/git-compose/               Entrada da CLI, flags e composição de dependências
 internal/composition/          Domínio, snapshot, revisão, resolução e promoção manual/automática opt-in
 internal/gitcli/               Processos Git, merges isolados, controle e push atômico/CAS
+internal/gitlab/               Leitura opcional de metadados MR, sem escrita ou política de remoção
 internal/config/               Leitura e validação do YAML v1 e dos remotos
 internal/report/               Saída legível, JSON e gravação sem sobrescrita
 internal/workspace/            Estado gerenciado, IDs e limpeza limitada por execução
@@ -28,4 +29,4 @@ Estado em `.git-compose/`, binários em `bin/` e fixtures de runtime não são v
 
 ## Crescimento posterior
 
-API, workers, persistência PostgreSQL, integração GitLab e frontend em `web/` surgem quando seus casos de uso entrarem no roadmap. Servidor e runner reutilizam o Core, sem copiar a lógica da CLI. Não decidir uma árvore completa de pacotes ou schemas de banco antes desses incrementos.
+API, workers, persistência PostgreSQL, eventos GitLab e frontend em `web/` surgem quando seus casos de uso entrarem no roadmap. Servidor e runner reutilizam o Core, sem copiar a lógica da CLI. Não decidir uma árvore completa de pacotes ou schemas de banco antes desses incrementos.

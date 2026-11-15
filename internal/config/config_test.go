@@ -68,3 +68,37 @@ func TestRemoteTransports(t *testing.T) {
 		}
 	}
 }
+
+func TestOptionalGitLabSettingsMustMatchRemote(t *testing.T) {
+	for _, remote := range []string{"https://gitlab.example.com/team/app.git", "git@gitlab.example.com:team/app.git", "ssh://git@gitlab.example.com:2222/team/app.git"} {
+		dir := t.TempDir()
+		yaml := "schemaVersion: 1\nrepositories:\n  - id: app\n    remote: " + remote + "\n    gitlab:\n      url: https://gitlab.example.com/\n      project: team/app\n      tokenEnvironment: GITLAB_READ_TOKEN\n"
+		i, err := LoadInstallation(writeConfig(t, dir, "i.yaml", yaml))
+		if err != nil || i.GitLab("app") == nil || i.GitLab("app").URL != "https://gitlab.example.com" {
+			t.Fatalf("valid integration rejected: %+v %v", i, err)
+		}
+	}
+	for _, change := range []struct{ url, project, env, remote string }{
+		{"http://gitlab.example.com", "team/app", "TOKEN", "https://gitlab.example.com/team/app.git"},
+		{"https://PRIVATE-TOKEN@gitlab.example.com", "team/app", "TOKEN", "https://gitlab.example.com/team/app.git"},
+		{"https://gitlab.example.com?token=PRIVATE-TOKEN", "team/app", "TOKEN", "https://gitlab.example.com/team/app.git"},
+		{"https://gitlab.example.com/#PRIVATE-TOKEN", "team/app", "TOKEN", "https://gitlab.example.com/team/app.git"},
+		{"https://gitlab.example.com", "other/app", "TOKEN", "https://gitlab.example.com/team/app.git"},
+		{"https://gitlab.example.com", "team/app", "TOKEN", "https://other.example.com/team/app.git"},
+		{"https://gitlab.example.com", "team/app", "PRIVATE-TOKEN", "https://gitlab.example.com/team/app.git"},
+		{"https://gitlab.example.com", "team/../app", "TOKEN", "https://gitlab.example.com/team/../app.git"},
+		{"https://gitlab.example.com", "team/app", "TOKEN", "./app.git"},
+		{"https://gitlab.example.com/../api", "team/app", "TOKEN", "https://gitlab.example.com/../api/team/app.git"},
+	} {
+		dir := t.TempDir()
+		yaml := "schemaVersion: 1\nrepositories:\n  - id: app\n    remote: " + change.remote + "\n    gitlab:\n      url: '" + change.url + "'\n      project: " + change.project + "\n      tokenEnvironment: " + change.env + "\n"
+		_, err := LoadInstallation(writeConfig(t, dir, "i.yaml", yaml))
+		if err == nil || strings.Contains(err.Error(), "PRIVATE-TOKEN") {
+			t.Fatalf("invalid integration accepted or secret exposed: %v", err)
+		}
+	}
+	g := &GitLab{URL: "https://gitlab.example.com/gitlab", Project: "group/app"}
+	if err := g.validate("https://gitlab.example.com/gitlab/group/app.git"); err != nil {
+		t.Fatal(err)
+	}
+}

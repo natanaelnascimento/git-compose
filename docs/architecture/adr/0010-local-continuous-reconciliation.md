@@ -6,6 +6,8 @@
 
 **Evolução:** o [ADR-0011](0011-automatic-publication.md) acrescenta promoção automática opt-in à reconciliação. O contrato original abaixo descreve o escopo entregue antes dessa política.
 
+**Evolução MR:** o [ADR-0012](0012-merge-request-evidence.md) acrescenta evidências opcionais de integração; mantém bloqueio por fonte ausente e remoção explícita. As menções a MR futuro abaixo registram o escopo original deste ADR.
+
 ## Contexto
 
 A rodada finita já deduplica snapshots e preserva candidatas com CAS. Acompanhá-las localmente exige agendamento, limites de espera e cancelamento, sem criar uma segunda autoridade nem repetir uma escrita com estado antigo.

@@ -16,6 +16,7 @@ import (
 	"github.com/natanaelnascimento/git-compose/internal/composition"
 	"github.com/natanaelnascimento/git-compose/internal/config"
 	"github.com/natanaelnascimento/git-compose/internal/gitcli"
+	"github.com/natanaelnascimento/git-compose/internal/gitlab"
 	"github.com/natanaelnascimento/git-compose/internal/report"
 	"github.com/natanaelnascimento/git-compose/internal/workspace"
 )
@@ -280,7 +281,11 @@ func reconcileRound(ctx context.Context, installation config.Installation, repos
 	if err != nil {
 		return run, composition.Report{}, err
 	}
-	r := composition.Reconcile(ctx, git, control, composition.ReconcileRequest{RunID: run.ID, Composition: compositionID, Remote: remote, Workspace: run.Repository})
+	request := composition.ReconcileRequest{RunID: run.ID, Composition: compositionID, Remote: remote, Workspace: run.Repository}
+	if settings := installation.GitLab(repository); settings != nil {
+		request.MergeRequests = gitlab.New(settings.URL, settings.Project, settings.TokenEnvironment)
+	}
+	r := composition.Reconcile(ctx, git, control, request)
 	return run, r, nil
 }
 

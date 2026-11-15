@@ -4,6 +4,8 @@
 - Data: 2026-11-15
 - Resolve parcialmente: D-07; complementa os ADRs 0007, 0009 e 0010
 
+**Evolução MR:** o [ADR-0012](0012-merge-request-evidence.md) acrescenta evidências opcionais de integração; mantém bloqueio por fonte ausente e remoção explícita. As menções a MR futuro abaixo registram o escopo original deste ADR.
+
 ## Contexto
 
 O runner e o acompanhamento local já preparam/reutilizam revisões, mas sempre exigiam promoção manual. Automatizar essa decisão precisa de consentimento compartilhado, evidência atual e do mesmo protocolo de propriedade/CAS, sem tornar uma candidata divergente elegível apenas por repetir a rodada.

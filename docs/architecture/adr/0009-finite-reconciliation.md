@@ -6,6 +6,8 @@
 
 **Evolução:** o [ADR-0011](0011-automatic-publication.md) acrescenta promoção automática opt-in à reconciliação. O contrato original abaixo descreve o escopo entregue antes dessa política.
 
+**Evolução MR:** o [ADR-0012](0012-merge-request-evidence.md) acrescenta evidências opcionais de integração; mantém bloqueio por fonte ausente e remoção explícita. As menções a MR futuro abaixo registram o escopo original deste ADR.
+
 ## Contexto
 
 Preparação manual e promoção já usam o controle Git canônico. Um job agendado precisa distinguir entradas novas de uma candidata que já existe, sem duplicar revisões a cada execução nem publicar mudanças automaticamente. A ausência de uma fonte exige evidência, não remoção implícita.

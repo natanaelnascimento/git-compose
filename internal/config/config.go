@@ -18,8 +18,9 @@ import (
 )
 
 type Repository struct {
-	ID     string `yaml:"id"`
-	Remote string `yaml:"remote"`
+	ID     string  `yaml:"id"`
+	Remote string  `yaml:"remote"`
+	GitLab *GitLab `yaml:"gitlab,omitempty"`
 }
 
 type Installation struct {
@@ -92,6 +93,11 @@ func LoadInstallation(installationPath string) (Installation, error) {
 			return installation, fmt.Errorf("repositories[%d].remote: %s", i, err)
 		}
 		repo.Remote = remote
+		if repo.GitLab != nil {
+			if err := repo.GitLab.validate(remote); err != nil {
+				return installation, fmt.Errorf("repositories[%d].gitlab: %s", i, err)
+			}
+		}
 	}
 	if installation.StateDirectory == "" {
 		installation.StateDirectory = ".git-compose"
@@ -110,6 +116,15 @@ func (i Installation) Remote(id string) string {
 		}
 	}
 	return ""
+}
+
+func (i Installation) GitLab(id string) *GitLab {
+	for _, repo := range i.Repositories {
+		if repo.ID == id {
+			return repo.GitLab
+		}
+	}
+	return nil
 }
 
 var sshName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
