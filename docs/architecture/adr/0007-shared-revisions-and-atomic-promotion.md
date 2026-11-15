@@ -4,6 +4,8 @@
 - Data: 2026-11-05
 - Resolve: D-02, D-03 e D-06; retenção conservadora de D-05
 
+**Evolução:** o [ADR-0011](0011-automatic-publication.md) amplia `mode` com `automatic` e usa este mesmo protocolo de promoção na reconciliação. O contrato original abaixo registra o escopo manual da etapa 2.
+
 ## Contexto
 
 A CLI local já compõe snapshots. Compartilhar exige uma autoridade para definições, revisões e propriedade de destinos, além de impedir que uma candidata de definição antiga vença apenas por conhecer a ponta da branch de publicação. Um lock local não coordena instalações independentes.

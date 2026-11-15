@@ -4,6 +4,8 @@
 - Data: 2026-11-05
 - Resolve parcialmente: D-07; mantém promoção manual e retenção sem GC
 
+**Evolução:** o [ADR-0011](0011-automatic-publication.md) acrescenta promoção automática opt-in à reconciliação. O contrato original abaixo descreve o escopo entregue antes dessa política.
+
 ## Contexto
 
 Preparação manual e promoção já usam o controle Git canônico. Um job agendado precisa distinguir entradas novas de uma candidata que já existe, sem duplicar revisões a cada execução nem publicar mudanças automaticamente. A ausência de uma fonte exige evidência, não remoção implícita.

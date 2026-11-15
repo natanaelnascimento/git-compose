@@ -4,6 +4,8 @@
 - Data: 2026-11-15
 - Resolve parcialmente: D-07; complementa os ADRs 0005 e 0009
 
+**Evolução:** o [ADR-0011](0011-automatic-publication.md) acrescenta promoção automática opt-in à reconciliação. O contrato original abaixo descreve o escopo entregue antes dessa política.
+
 ## Contexto
 
 A rodada finita já deduplica snapshots e preserva candidatas com CAS. Acompanhá-las localmente exige agendamento, limites de espera e cancelamento, sem criar uma segunda autoridade nem repetir uma escrita com estado antigo.

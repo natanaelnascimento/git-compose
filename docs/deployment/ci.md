@@ -1,6 +1,6 @@
 # Execução em CI/CD e pipelines existentes
 
-**Disponível:** `reconcile` executa uma rodada finita de reconciliação e preserva candidatas com CAS, sem promover. Pode ser usado num job agendado sem servidor próprio. Promoção automática e pipeline de produto continuam planejados. Não há `.gitlab-ci.yml` pronto na raiz; configuração e frequência do agendamento pertencem ao ambiente de CI.
+**Disponível:** `reconcile` executa uma rodada finita de reconciliação e preserva candidatas com CAS; promove apenas quando a definição canônica tem `mode: automatic`, conforme o [contrato automático](reconciliation.md#promoção-automática-opt-in). Pode ser usado num job agendado sem servidor próprio. Pipeline de produto continua planejado. O runner precisa das mesmas permissões de promoção quando o modo automático estiver habilitado. Não há `.gitlab-ci.yml` pronto na raiz; configuração e frequência do agendamento pertencem ao ambiente de CI.
 
 ## Rodar Git Compose num runner
 
@@ -11,7 +11,7 @@ Depois de registrar a composição com `share`, execute:
   --composition hml-01-financeiro --format json --timeout 5m
 ```
 
-A rodada obtém a definição do remoto, verifica base/fontes e reutiliza uma revisão existente ou preserva uma nova candidata/checkpoint. O runner fornece executável/Git, configuração e credenciais de menor escopo necessárias. O Core e o protocolo de CAS são os mesmos do modo local. A publicação exige `promote` manual, com as mesmas verificações de propriedade; runner não é um atalho para sobrescrever destino.
+A rodada obtém a definição do remoto, verifica base/fontes e reutiliza uma revisão existente ou preserva uma nova candidata/checkpoint. O runner fornece executável/Git, configuração e credenciais de menor escopo necessárias. O Core e o protocolo de CAS são os mesmos do modo local. A publicação ocorre por `promote` manual ou pela política canônica `automatic`, com as mesmas verificações de propriedade; runner não é um atalho para sobrescrever destino.
 
 Trate as saídas 0 (pronta/reutilizada), 1 (conflito), 4 (bloqueio/concorrência) e 3 (falha operacional) conforme o job, conservando o relatório local como artefato. Cancelamento antes de push retorna 130. Flags ou configuração inválidas retornam 2. Consulte o [contrato de reconciliação](reconciliation.md) para reutilização, evidências de exclusão, inspeção e recuperação após resultado de push desconhecido.
 

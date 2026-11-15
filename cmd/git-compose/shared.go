@@ -48,10 +48,11 @@ func executeShared(ctx context.Context, args []string, stdout, stderr io.Writer)
 	configPath := flags.String("config", "", "")
 	format := flags.String("format", "text", "")
 	timeout := flags.Duration("timeout", 5*time.Minute, "")
-	var definitionPath, repository, compositionID, target, expected, revisionID, resolutionDirectory, resolutionCommit string
+	var definitionPath, repository, compositionID, target, mode, expected, revisionID, resolutionDirectory, resolutionCommit string
 	if command == "share" {
 		flags.StringVar(&definitionPath, "definition", "", "")
 		flags.StringVar(&target, "target", "", "")
+		flags.StringVar(&mode, "mode", "manual", "")
 	} else {
 		flags.StringVar(&repository, "repository", "", "")
 	}
@@ -78,7 +79,7 @@ func executeShared(ctx context.Context, args []string, stdout, stderr io.Writer)
 	}
 	invalid := flags.NArg() != 0 || *configPath == "" || (*format != "text" && *format != "json") || *timeout <= 0
 	if command == "share" {
-		invalid = invalid || definitionPath == "" || !composition.ValidBranch(target) || (expected != "absent" && !composition.ValidObjectID(expected))
+		invalid = invalid || definitionPath == "" || !composition.ValidBranch(target) || !composition.ValidMode(mode) || (expected != "absent" && !composition.ValidObjectID(expected))
 	} else {
 		invalid = invalid || !composition.ValidID(repository)
 	}
@@ -147,7 +148,7 @@ func executeShared(ctx context.Context, args []string, stdout, stderr io.Writer)
 	}
 	switch command {
 	case "share":
-		control, err = composition.Share(ctx, git, remote, control, definition, target, expected, run.ID)
+		control, err = composition.Share(ctx, git, remote, control, definition, target, mode, expected, run.ID)
 	case "promote":
 		control, err = composition.Promote(ctx, git, remote, control, revisionID, expected, run.ID)
 	case "prepare", "resume":
@@ -227,7 +228,7 @@ func executeShared(ctx context.Context, args []string, stdout, stderr io.Writer)
 		sort.Strings(ids)
 		for _, id := range ids {
 			d := control.Definitions[id]
-			text += fmt.Sprintf("Composição %s; versão %s; destino %q; promoção manual\n", id, d.Version, d.Target)
+			text += fmt.Sprintf("Composição %s; versão %s; destino %q; modo %s\n", id, d.Version, d.Target, d.Mode)
 		}
 		ids = ids[:0]
 		for id := range control.Revisions {

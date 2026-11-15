@@ -4,7 +4,7 @@
 
 Componha branches de várias squads para homologar um conjunto de mudanças sem alterar as branches de origem. Cada composição parte de uma branch-base explícita, aplica fontes em ordem e preserva revisões rastreáveis. A publicação em uma branch estável permite aproveitar o CI/CD que a equipe já utiliza.
 
-**Estado atual:** CLI local com revisões, colaboração, reconciliação finita e acompanhamento contínuo. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. `reconcile` executa uma rodada; `watch` acompanha uma composição com intervalo, backoff e jitter. Ambos reutilizam snapshots existentes ou preparam uma nova candidata, sem promover. Políticas automáticas, API, frontend e imagem de aplicação continuam planejados.
+**Estado atual:** CLI local com revisões, colaboração, reconciliação finita e acompanhamento contínuo. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. `reconcile` executa uma rodada; `watch` acompanha uma composição com intervalo, backoff e jitter. Ambos reutilizam snapshots existentes ou preparam uma nova candidata; composições registradas com `share --mode automatic` podem promover revisões elegíveis com CAS. O padrão continua manual. Remoção automática de fontes, metadados MR, API, frontend e imagem de aplicação continuam planejados.
 
 ## Executar a CLI
 
@@ -21,7 +21,7 @@ cp examples/composition.example.yaml composition.local.yaml
 
 `compose` não escreve refs remotas. Por padrão, preserva o repositório e `report.json` em `.git-compose/runs/<id>/`, relativo à configuração. Use `--format json` para saída estruturada; `--keep-workspace on-failure` remove o repositório após sucesso, conservando o relatório. Veja o [contrato local](docs/deployment/local.md), inclusive códigos de saída, autenticação e inspeção.
 
-Para colaborar, `share` registra a definição e o destino; `prepare` preserva a candidata ou checkpoint; `resume` valida um merge de resolução e continua; `promote` publica uma revisão pronta. `inspect` mostra a versão canônica e as revisões. O [guia de colaboração](docs/deployment/collaboration.md) descreve o fluxo, permissões remotas e recuperação. Promoção é manual e recusa destinos preexistentes sem prova de gestão.
+Para colaborar, `share` registra a definição e o destino; `prepare` preserva a candidata ou checkpoint; `resume` valida um merge de resolução e continua; `promote` publica uma revisão pronta. `inspect` mostra a versão canônica e as revisões. O [guia de colaboração](docs/deployment/collaboration.md) descreve o fluxo, permissões remotas e recuperação. Promoção é manual por padrão e recusa destinos preexistentes sem prova de gestão. A [política automática opt-in](docs/deployment/reconciliation.md#promoção-automática-opt-in) também verifica o histórico contra a publicação e reconsulta os SHAs antes de promover.
 
 Para reconciliar uma composição compartilhada em uma execução local ou num job agendado:
 
@@ -95,7 +95,7 @@ Veja a [definição ilustrativa](examples/composition.example.yaml) e o [modelo 
 | Preparar a futura interface | [Princípios de design](docs/design/design-system.md) |
 | Entender os modos de instalação | [Local](docs/deployment/local.md), [Docker](docs/deployment/docker.md) e [CI](docs/deployment/ci.md) |
 
-O [índice completo](docs/README.md) inclui o roadmap e a estrutura do código. Contrato local, protocolo compartilhado e resolução estão nos [ADRs](docs/architecture/adr/README.md). Capacidades automáticas e de servidor descrevem a evolução planejada.
+O [índice completo](docs/README.md) inclui o roadmap e a estrutura do código. Contrato local, protocolo compartilhado e resolução estão nos [ADRs](docs/architecture/adr/README.md). Remoção automática de fontes, metadados MR e capacidades de servidor descrevem a evolução planejada.
 
 ## Contribuição e licença
 

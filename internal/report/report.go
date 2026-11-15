@@ -72,9 +72,15 @@ func WriteText(w io.Writer, r composition.Report) error {
 		}
 	}
 	if r.Preserved {
-		text += fmt.Sprintf("Revisão preservada: %s\nCoordenação: %s\nPromoção é manual; confira a publicação com inspect.\n", r.RevisionID, r.ControlVersion)
+		text += fmt.Sprintf("Revisão preservada: %s\nCoordenação: %s\nConfira o modo e a publicação com inspect.\n", r.RevisionID, r.ControlVersion)
 	}
 	if r.Reconciliation != nil {
+		if p := r.Reconciliation.Publication; p != nil {
+			text += fmt.Sprintf("Promoção automática: %s; destino %q; revisão publicada %s\n", p.State, p.Target, p.Revision)
+			if p.PreviousRevision != "" {
+				text += "Referência da promoção automática: " + p.PreviousRevision + "\n"
+			}
+		}
 		if r.Reconciliation.Reused {
 			text += "Revisão existente reutilizada; nenhuma candidata nova. Workspace contém apenas objetos; restaure o checkpoint para resolver conflitos.\n"
 		}
