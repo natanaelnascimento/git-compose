@@ -1,6 +1,6 @@
 # Decisões arquiteturais
 
-Um ADR **aceito** registra uma direção estabelecida, não comprova por si só uma funcionalidade pronta. Os ADRs 0006–0013 registram os escopos local, compartilhado, de reconciliação finita/contínua e de promoção automática implementados. Detalhes ainda não fechados aparecem nas consequências e no [registro de pendências](../pending-decisions.md). Propostas não devem ser promovidas a decisões apenas porque um exemplo as utiliza.
+Um ADR **aceito** registra uma direção estabelecida, não comprova por si só uma funcionalidade pronta. Os ADRs 0006–0014 registram os escopos local, compartilhado, de reconciliação finita/contínua e de promoção automática e do servidor inicial implementados. Detalhes ainda não fechados aparecem nas consequências e no [registro de pendências](../pending-decisions.md). Propostas não devem ser promovidas a decisões apenas porque um exemplo as utiliza.
 
 | ADR | Decisão | Status |
 | --- | --- | --- |
@@ -17,5 +17,6 @@ Um ADR **aceito** registra uma direção estabelecida, não comprova por si só 
 | [0011](0011-automatic-publication.md) | Promoção automática opt-in, histórico ancorado na publicação e CAS | Aceito e implementado no terceiro incremento da etapa 3 |
 | [0012](0012-merge-request-evidence.md) | Diagnóstico MR opcional, correlação de snapshot e fonte ausente preservada | Aceito e implementado no quarto incremento da etapa 3 |
 | [0013](0013-integrated-source-removal.md) | Remoção opt-in com prova dos snapshots vigentes e CAS de definição/candidata; composição só da base | Aceito e implementado no quinto incremento da etapa 3 |
+| [0014](0014-optional-server.md) | API autenticada, fila PostgreSQL, worker, recuperação conservadora e Docker Compose | Aceito e implementado no primeiro incremento da etapa 4 |
 
 Data de registro: 2026-11-04. Para uma nova decisão, documentar contexto, alternativas relevantes, decisão, consequências e critérios que permitam revisá-la. Se uma decisão for substituída, manter o ADR anterior e apontar seu sucessor.

@@ -1,0 +1,11 @@
+.git
+.git-compose
+.agents
+.env
+.env.*
+*.local.yaml
+*.local.yml
+bin
+dist
+coverage
+*.log

@@ -1,6 +1,6 @@
 # Documentação do Git Compose
 
-Documentação do produto e de sua evolução incremental. CLI local, compartilhamento, revisões, retomada, promoção manual e reconciliação finita/contínua local estão implementados. Promoção automática, remoção de fontes integradas opt-in e diagnóstico MR opcional de GitLab estão disponíveis na reconciliação. Servidor e interface continuam planejados. Comece pelo [README](../README.md), pelo [contrato local](deployment/local.md) e pelo [guia de colaboração](deployment/collaboration.md).
+Documentação do produto e de sua evolução incremental. CLI local, compartilhamento, revisões, retomada, promoção manual e reconciliação finita/contínua local estão implementados. Promoção automática, remoção de fontes integradas opt-in e diagnóstico MR opcional de GitLab estão disponíveis na reconciliação. API autenticada, fila PostgreSQL e worker estão disponíveis no primeiro incremento de servidor. Polling central, eventos e interface continuam planejados. Comece pelo [README](../README.md), pelo [contrato local](deployment/local.md) e pelo [guia de colaboração](deployment/collaboration.md).
 
 ## Produto
 
@@ -29,7 +29,8 @@ Documentação do produto e de sua evolução incremental. CLI local, compartilh
 - [Uso local e startup](deployment/local.md)
 - [Revisões, conflitos e promoção manual](deployment/collaboration.md)
 - [Reconciliação local, acompanhamento contínuo e runner](deployment/reconciliation.md)
-- [Servidor opcional e Docker Compose](deployment/docker.md)
+- [Servidor opcional, API e recuperação](deployment/server.md)
+- [Instalação por Docker Compose](deployment/docker.md)
 - [Execução em CI/CD e integração com pipelines existentes](deployment/ci.md)
 - [Exemplos de definições](../examples/README.md)
 

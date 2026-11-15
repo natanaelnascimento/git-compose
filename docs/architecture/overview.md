@@ -2,7 +2,7 @@
 
 ## Direção aceita
 
-Implementado hoje: CLI local, validação YAML v1, captura verificada de snapshot, merges isolados, relatórios, coordenação/revisões compartilhadas, resolução local, promoção manual, reconciliação finita e acompanhamento contínuo local. Promoção automática opt-in está implementada no [ADR-0011](adr/0011-automatic-publication.md); diagnóstico opcional de integração MR está implementado no [ADR-0012](adr/0012-merge-request-evidence.md). Remoção opt-in de fontes integradas está implementada no [ADR-0013](adr/0013-integrated-source-removal.md); servidor continua futuro. Veja os [ADRs](adr/README.md) para os contratos de cada incremento.
+Implementado hoje: CLI local, validação YAML v1, captura verificada de snapshot, merges isolados, relatórios, coordenação/revisões compartilhadas, resolução local, promoção manual, reconciliação finita e acompanhamento contínuo local. Promoção automática opt-in está implementada no [ADR-0011](adr/0011-automatic-publication.md); diagnóstico opcional de integração MR está implementado no [ADR-0012](adr/0012-merge-request-evidence.md). Remoção opt-in de fontes integradas está implementada no [ADR-0013](adr/0013-integrated-source-removal.md); o primeiro incremento de servidor está implementado no [ADR-0014](adr/0014-optional-server.md). Veja os [ADRs](adr/README.md) para os contratos de cada incremento.
 
 Monólito modular em Go, local-first e com servidor opcional. Composition Core concentra domínio e casos de uso; adaptadores lidam com Git CLI, configuração, armazenamento, HTTP e provedores. CLI, servidor e runner compartilham a mesma semântica.
 
@@ -22,7 +22,7 @@ flowchart TB
   PROVIDER --> GL[GitLab Self-Managed opcional]
 ```
 
-O diagrama representa dependências lógicas. O Core define as necessidades; não importa bibliotecas de HTTP, SQL ou clientes de GitLab. O adaptador Git executa o processo externo com argumentos separados e interpreta seus resultados. CLI usa flags padrão; Chi para HTTP é uma opção futura, não instalada.
+O diagrama representa dependências lógicas. O Core define as necessidades; não importa bibliotecas de HTTP, SQL ou clientes de GitLab. O adaptador Git executa o processo externo com argumentos separados e interpreta seus resultados. CLI usa flags padrão; O servidor usa net/http padrão, sem Chi, e pgx apenas no adaptador PostgreSQL.
 
 ## Limites dos módulos propostos
 
@@ -40,7 +40,7 @@ Começar com pacotes pequenos guiados pelo primeiro caso de uso. Não criar uma 
 
 ## Fonte da verdade e persistência
 
-O remoto de coordenação é a autoridade compartilhada das definições e revisões; a branch de destino é a evidência do resultado efetivamente publicado. Na etapa 2, controle em `refs/heads/git-compose/control` e tags `refs/tags/git-compose/revisions/<id>` ficam no mesmo remoto, conforme o [ADR-0007](adr/0007-shared-revisions-and-atomic-promotion.md). O PostgreSQL guarda filas, tentativas, índices e projeções, não uma definição editável independente. Cache offline é explicitamente antigo; publicar exige reconciliação online.
+O remoto de coordenação é a autoridade compartilhada das definições e revisões; a branch de destino é a evidência do resultado efetivamente publicado. Na etapa 2, controle em `refs/heads/git-compose/control` e tags `refs/tags/git-compose/revisions/<id>` ficam no mesmo remoto, conforme o [ADR-0007](adr/0007-shared-revisions-and-atomic-promotion.md). O PostgreSQL do primeiro incremento guarda pedidos e resultados operacionais, não uma definição editável independente; inspeção lê o Git diretamente. Projeções adicionais continuam futuras. Cache offline é explicitamente antigo; publicar exige reconciliação online.
 
 Na máquina local, YAML pode registrar catálogo de remotos, caminhos, políticas de instalação e referência à coordenação. Estado mínimo em arquivos vem antes de adotar SQLite. Segredos são referências a mecanismos de credenciais, nunca conteúdo compartilhado. No servidor, PostgreSQL não substitui a necessidade de preservar objetos e refs Git.
 
@@ -58,6 +58,6 @@ A promoção manual valida a versão da definição e atualiza controle/destino 
 
 - **Local:** CLI + Git + configuração/cache local; sem PostgreSQL. Modo web local, depois, pode servir o mesmo frontend pelo executável Go, com acesso por loopback e proteção de sessão/origem a definir.
 - **Runner:** execução finita, com credenciais fornecidas pelo CI e o mesmo protocolo de coordenação. Não depende de servidor próprio.
-- **Central:** API e workers no mesmo app Go, PostgreSQL em segundo container, frontend estático servido pelo app. Sem Redis, broker ou worker separado no MVP.
+- **Central:** API e worker no mesmo app Go e PostgreSQL em segundo container já disponíveis no [primeiro incremento](../deployment/server.md). Frontend estático será servido pelo app na etapa 5. Sem Redis, broker ou worker separado no MVP.
 
 O [ADR-0001](adr/0001-local-first.md) explica os trade-offs. Startup e operação de cada modo estão em [deployment](../deployment/local.md).

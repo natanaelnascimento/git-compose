@@ -12,3 +12,12 @@ O parser recusa campos desconhecidos, chaves duplicadas, documentos YAML adicion
 O relatório de `compose` é local. O mesmo YAML pode ser registrado com `share --target compose/hml-01/financeiro --expected absent`, preservado com `prepare` e promovido manualmente com CAS. Destino/modo ficam no registro canônico, sem adicionar campos ao YAML v1. Consulte o [guia de colaboração](../docs/deployment/collaboration.md). `share --mode automatic` habilita promoção na reconciliação, conforme o [contrato automático](../docs/deployment/reconciliation.md#promoção-automática-opt-in); omitir a flag registra `manual`. Remoção automática de fontes continua futura; o template de Docker permanece documental.
 
 Para diagnóstico opcional de integração por MR em `reconcile`/`watch`, use [installation.gitlab.example.yaml](installation.gitlab.example.yaml) e o [guia de evidências](../docs/deployment/reconciliation.md#evidência-opcional-de-merge-requests-gitlab). Tokens vêm do ambiente; fontes ausentes continuam bloqueadas e não são removidas automaticamente.
+
+
+## Servidor opcional
+
+[server.example.yaml](server.example.yaml) configura o primeiro servidor HTTP
+com allowlist e referências de segredos por ambiente. Ele aponta para um catálogo
+de instalação existente; não muda o schema da CLI. Consulte o
+[guia do servidor](../docs/deployment/server.md) e os
+[exemplos Docker](../deploy/docker/server.example.yaml).
