@@ -14,6 +14,7 @@ type Reconciliation struct {
 	ObservedAt       time.Time             `json:"observedAt,omitzero"`
 	ObservedInputs   []Input               `json:"observedInputs,omitempty"`
 	Changes          []InputChange         `json:"changes"`
+	SourceRemoval    *SourceRemoval        `json:"sourceRemoval,omitempty"`
 	Publication      *AutomaticPublication `json:"publication,omitempty"`
 }
 
@@ -58,7 +59,12 @@ func Reconcile(ctx context.Context, git ReconciliationGit, control Control, req 
 	report = newReport(request)
 	report.Composition = req.Composition
 	report.Reconciliation = &Reconciliation{Changes: []InputChange{}}
-	defer func() { report.FinishedAt = time.Now().UTC() }()
+	defer func() {
+		report.FinishedAt = time.Now().UTC()
+		if removal := report.Reconciliation.SourceRemoval; removal != nil && (removal.State == "planned" || removal.State == "blocked" && report.State != "blocked") {
+			removal.State = "failed"
+		}
+	}()
 	if err != nil {
 		failReport(&report, err)
 		return
@@ -138,8 +144,18 @@ func Reconcile(ctx context.Context, git ReconciliationGit, control Control, req 
 			failReport(&report, err)
 			return
 		}
-		failReport(&report, sharedFailure("missing_branch", "base ou fonte ausente; definição e revisões preservadas, sem remoção automática de fontes"))
-		return
+		if d.MissingSourcePolicy != "remove-integrated" || observed.Inputs[0].SHA == "" {
+			failReport(&report, sharedFailure("missing_branch", "base ou fonte ausente; política de bloqueio ou base indisponível"))
+			return
+		}
+		var nextDefinition SharedDefinition
+		control, nextDefinition, observed, err = removeIntegratedSources(ctx, git, control, d, req, observed, &report)
+		if err != nil {
+			failReport(&report, err)
+			return
+		}
+		d = nextDefinition
+		request.Definition, request.DefinitionVersion = d.Definition, d.Version
 	}
 	if match.ID != "" {
 		started, details := report.StartedAt, report.Reconciliation
@@ -158,8 +174,14 @@ func Reconcile(ctx context.Context, git ReconciliationGit, control Control, req 
 		report.FinishedAt = time.Now().UTC()
 		next, err := Preserve(ctx, git, req.Remote, control, report, "")
 		if err != nil {
+			if report.Reconciliation.SourceRemoval != nil {
+				report.Reconciliation.SourceRemoval.State = "failed"
+			}
 			failReport(&report, err)
 			return
+		}
+		if report.Reconciliation.SourceRemoval != nil {
+			report.Reconciliation.SourceRemoval.State = "preserved"
 		}
 		report.ControlVersion, report.RevisionID, report.Preserved = next.Version, req.RunID, true
 		automaticPromote(ctx, git, next, req, &report)

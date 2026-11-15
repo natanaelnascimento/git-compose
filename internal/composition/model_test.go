@@ -23,3 +23,14 @@ func TestDefinitionValidation(t *testing.T) {
 		t.Fatal("accepted duplicate sources")
 	}
 }
+
+func TestBaseOnlyRequiresExplicitList(t *testing.T) {
+	d := Definition{SchemaVersion: 1, ID: "a", Repository: "app", Base: "main"}
+	if d.Validate() == nil {
+		t.Fatal("missing sources accepted")
+	}
+	d.Sources = []string{}
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}

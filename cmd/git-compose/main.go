@@ -42,6 +42,7 @@ compose, prepare, reconcile e resume gravam report.json no diretório exclusivo 
 watch grava report.json por rodada iniciada após a leitura do controle remoto.
 reconcile executa uma rodada e reutiliza snapshots existentes.
 share --mode manual|automatic configura promoção (padrão: manual).
+share --missing-source block|remove-integrated configura remoção (padrão: block).
 reconcile/watch promovem apenas no modo automatic; prepare/resume só preservam.
 watch acompanha uma composição até cancelamento; --timeout limita cada rodada.
   --interval duração             Espera entre rodadas (padrão: 30s; mínimo: 1s)

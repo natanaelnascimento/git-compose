@@ -4,7 +4,7 @@
 
 Componha branches de várias squads para homologar um conjunto de mudanças sem alterar as branches de origem. Cada composição parte de uma branch-base explícita, aplica fontes em ordem e preserva revisões rastreáveis. A publicação em uma branch estável permite aproveitar o CI/CD que a equipe já utiliza.
 
-**Estado atual:** CLI local com revisões, colaboração, reconciliação finita e acompanhamento contínuo. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. `reconcile` executa uma rodada; `watch` acompanha uma composição com intervalo, backoff e jitter. Ambos reutilizam snapshots existentes ou preparam uma nova candidata; composições registradas com `share --mode automatic` podem promover revisões elegíveis com CAS. O padrão continua manual. A integração opcional GitLab enriquece o diagnóstico de fontes ausentes com evidências de MR, inclusive squash/rebase, sem remover fontes. API, frontend, remoção automática e imagem de aplicação continuam planejados.
+**Estado atual:** CLI local com revisões, colaboração, reconciliação finita e acompanhamento contínuo. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. `reconcile` executa uma rodada; `watch` acompanha uma composição com intervalo, backoff e jitter. Ambos reutilizam snapshots existentes ou preparam uma nova candidata; composições registradas com `share --mode automatic` podem promover revisões elegíveis com CAS. O padrão continua manual. A integração opcional GitLab enriquece o diagnóstico de fontes ausentes com evidências de MR, inclusive squash/rebase, e pode fundamentar a [remoção opt-in de fontes integradas](docs/deployment/reconciliation.md#remoção-de-fontes-integradas-opt-in), com nova definição e candidata atômicas. API, frontend e imagem de aplicação continuam planejados.
 
 ## Executar a CLI
 
@@ -30,7 +30,7 @@ Para reconciliar uma composição compartilhada em uma execução local ou num j
   --composition hml-01-financeiro --format json
 ```
 
-O comando termina após uma rodada. Sem mudanças, reutiliza uma revisão e mantém as refs remotas. Mudanças geram uma candidata preservada com CAS; ausência de base/fonte bloqueia a rodada. Veja [reconciliação e runner](docs/deployment/reconciliation.md) para estados, evidências e códigos de saída.
+O comando termina após uma rodada. Sem mudanças, reutiliza uma revisão e mantém as refs remotas. Mudanças geram uma candidata preservada com CAS; ausência de base/fonte bloqueia a rodada por padrão; remoção exige política explícita e prova de integração. Veja [reconciliação e runner](docs/deployment/reconciliation.md) para estados, evidências e códigos de saída.
 
 Para acompanhar a mesma composição em primeiro plano:
 
@@ -95,7 +95,7 @@ Veja a [definição ilustrativa](examples/composition.example.yaml) e o [modelo 
 | Preparar a futura interface | [Princípios de design](docs/design/design-system.md) |
 | Entender os modos de instalação | [Local](docs/deployment/local.md), [Docker](docs/deployment/docker.md) e [CI](docs/deployment/ci.md) |
 
-O [índice completo](docs/README.md) inclui o roadmap e a estrutura do código. Contrato local, protocolo compartilhado e resolução estão nos [ADRs](docs/architecture/adr/README.md). O [diagnóstico MR opcional](docs/deployment/reconciliation.md#evidência-opcional-de-merge-requests-gitlab) já está disponível. Remoção automática de fontes e capacidades de servidor descrevem a evolução planejada.
+O [índice completo](docs/README.md) inclui o roadmap e a estrutura do código. Contrato local, protocolo compartilhado e resolução estão nos [ADRs](docs/architecture/adr/README.md). O [diagnóstico MR opcional](docs/deployment/reconciliation.md#evidência-opcional-de-merge-requests-gitlab) já está disponível. A política de remoção está no [ADR-0013](docs/architecture/adr/0013-integrated-source-removal.md); capacidades de servidor continuam planejadas.
 
 ## Contribuição e licença
 

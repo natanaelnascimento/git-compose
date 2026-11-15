@@ -18,7 +18,7 @@ Disponível no primeiro incremento da etapa 3. O comando `reconcile` lê uma def
 | Primeiro conflito, novo ou já preservado | Preserva ou reutiliza checkpoint; fontes seguintes não são aplicadas | 1 |
 | Argumentos/configuração inválidos | Diagnóstico sem executar a composição | 2 |
 | Acesso, timeout, tag incompatível ou push inconclusivo | Falha operacional; consulte relatório e `inspect` | 3 |
-| Base/fonte ausente, definição inexistente ou CAS perdido | Rodada bloqueada ou rejeitada; inspecione o remoto | 4 |
+| Base/fonte ausente sem remoção elegível, definição inexistente ou CAS perdido | Rodada bloqueada ou rejeitada; inspecione o remoto | 4 |
 | Histórico divergente/inconclusivo contra a publicação, no modo automático | Candidata preservada, publicação anterior mantida; exige decisão manual | 4 |
 | Cancelamento antes de push | Interrompe os processos; durante push, resultado pode ser desconhecido e retornar 3 | 130 |
 
@@ -34,13 +34,13 @@ Cada rodada iniciada após a leitura do controle conserva `report.json` no diret
 
 - `reused`: se a revisão já existia. `runId` é a nova rodada; `revisionId` identifica a revisão original.
 - `previousRevision`: revisão de referência usada para comparação, quando disponível.
-- `observedAt` e `observedInputs`: instante e entradas consultadas, inclusive refs ausentes. Observação parcial não preenche `snapshot`.
+- `observedAt` e `observedInputs`: instante e entradas consultadas, inclusive refs ausentes. Observação parcial não preenche `snapshot`; retirada elegível gera um novo snapshot completo das entradas restantes.
 - `changes`: entradas na ordem declarada, com nome, posição, SHA anterior/atual e estado `new`, `unchanged`, `advanced`, `diverged`, `unknown` ou `missing`.
 - `integration`: para fonte ausente, `integrated`, `unproven` ou `unknown`.
 
 A referência é escolhida por `finishedAt`, com desempate por ID, entre revisões da mesma composição. Relógios diferentes podem escolher uma referência mais antiga; seu ID e SHAs são a evidência explícita, sem afirmar ordem global de escritas. `diverged` significa que o SHA anterior não é ancestral do atual, sem concluir rebase ou force push. `unknown` indica evidência insuficiente.
 
-`missing` só aparece após consulta remota bem-sucedida; o SHA atual fica vazio em `changes` e `observedInputs`. Base ausente bloqueia a candidata. Fonte ausente também bloqueia, mesmo com `integration: integrated`. `unproven` significa que não houve prova por ancestralidade, inclusive em possíveis squash/rebase; não prova que a fonte não foi integrada. Falha de acesso não é classificada como exclusão. Remover uma fonte exige editar a definição com `share`, gerando outra versão e candidata.
+`missing` só aparece após consulta remota bem-sucedida; o SHA atual fica vazio em `changes` e `observedInputs`. Base ausente bloqueia a candidata. No padrão `block`, fonte ausente também bloqueia, mesmo com `integration: integrated`. `unproven` significa que não houve prova por ancestralidade, inclusive em possíveis squash/rebase; não prova que a fonte não foi integrada. Falha de acesso não é classificada como exclusão. Remover uma fonte exige edição por `share` ou a [política opt-in](#remoção-de-fontes-integradas-opt-in), gerando outra versão e candidata.
 
 O snapshot anterior e a publicação continuam no remoto. O bloco `reconciliation` é diagnóstico local e não entra nos metadados canônicos; não reescreve revisões nem publica estados de bloqueio. Uma falha de tag/metadados interrompe a rodada, em vez de produzir evidência fictícia de integração.
 
@@ -50,7 +50,7 @@ O workspace de uma revisão reutilizada contém objetos para inspeção, sem che
 
 O mesmo comando pode ser executado manualmente ou por um job agendado. O CI fornece binário, Git, configuração e credenciais para ler controle/entradas e preservar revisões. Trate saídas 1 e 4 como necessidade de intervenção, e retenha o relatório como artefato conforme o ambiente. O Git Compose não cria o agendamento, não inicia daemon e não executa builds/deploys.
 
-Não há remoção automática de fontes, coleta de revisões ou dependência de GitLab. Promoção automática exige a política descrita abaixo. A captura tem limite de três tentativas; o timeout total padrão de `reconcile` continua `5m`. O protocolo e os limites de 8 MiB seguem a colaboração. A [decisão finita](../architecture/adr/0009-finite-reconciliation.md) registra o escopo e os trade-offs.
+Não há coleta de revisões nem dependência de GitLab; remoção de fontes exige a política opt-in descrita abaixo. Promoção automática exige a política descrita abaixo. A captura tem limite de três tentativas; o timeout total padrão de `reconcile` continua `5m`. O protocolo e os limites de 8 MiB seguem a colaboração. A [decisão finita](../architecture/adr/0009-finite-reconciliation.md) registra o escopo e os trade-offs.
 
 ## Acompanhamento contínuo local
 
@@ -85,7 +85,7 @@ O exemplo mostra falha de leitura antes de obter o controle, com jitter desativa
 
 Ctrl+C e SIGTERM cancelam também a espera e retornam 130 quando o resultado é conhecido. Interrupção durante push pode encerrar com 3 por resultado desconhecido. Falha ao escrever a saída encerra com 3; a revisão pode já ter sido preservada, então confira o remoto. Reiniciar deduplica usando o estado remoto, sem cursor local.
 
-Cada rodada conserva workspace e relatório, mesmo sem mudanças. Monitore o disco e encerre o acompanhamento antes de limpar execuções locais manualmente; não existe GC automático. Erro genérico de Git pode representar rede, permissões ou capacidade e continuar com backoff até intervenção. Agrupamento de composições, cache compartilhado, eventos de provedor, servidor e remoção automática de fontes continuam pendentes. O runner de CI pode seguir com `reconcile` finito. O [ADR-0010](../architecture/adr/0010-local-continuous-reconciliation.md) registra as decisões deste incremento.
+Cada rodada conserva workspace e relatório, mesmo sem mudanças. Monitore o disco e encerre o acompanhamento antes de limpar execuções locais manualmente; não existe GC automático. Erro genérico de Git pode representar rede, permissões ou capacidade e continuar com backoff até intervenção. Agrupamento de composições, cache compartilhado, eventos de provedor e servidor continuam pendentes. O runner de CI pode seguir com `reconcile` finito. O [ADR-0010](../architecture/adr/0010-local-continuous-reconciliation.md) registra as decisões deste incremento.
 
 ## Promoção automática opt-in
 
@@ -108,7 +108,7 @@ Sem publicação anterior, uma candidata válida pode criar o destino se ele est
 
 O relatório JSON local inclui `reconciliation.publication`: `state` (`promoted`, `unchanged`, `blocked`, `failed`), `target`, `revision` quando confirmada, `previousRevision` e `changes` da comparação com a publicação anterior, e `observedAt` da consulta final quando realizada. O texto também mostra o resultado. `unchanged` confirma o resultado já publicado sem alterar refs/metadados; o ID publicado pode ser de outra revisão com o mesmo commit. A evidência local não entra no controle nem na revisão preservada.
 
-Falha após preservação não descarta a candidata. CAS perdido, destino divergente, tag incompatível e resultado desconhecido encerram o acompanhamento; use `inspect` antes de decidir outra operação. Falha ao gravar relatório/saída pode ocorrer após uma promoção bem-sucedida e não desfaz o remoto. A promoção não executa nem valida builds, CI, deploys ou aprovações MR. O operador opta por esse critério de elegibilidade; remoção automática de fontes continua indisponível.
+Falha após preservação não descarta a candidata. CAS perdido, destino divergente, tag incompatível e resultado desconhecido encerram o acompanhamento; use `inspect` antes de decidir outra operação. Falha ao gravar relatório/saída pode ocorrer após uma promoção bem-sucedida e não desfaz o remoto. A promoção não executa nem valida builds, CI, deploys ou aprovações MR. O operador opta por esse critério de elegibilidade; remoção de fontes exige uma política independente, descrita abaixo.
 
 
 ## Evidência opcional de merge requests GitLab
@@ -143,6 +143,30 @@ O relatório JSON ganha `reconciliation.changes[].mergeRequests` e a saída em t
 | `not_found` | Consulta completa sem MR correspondente ao SHA preservado; não significa que a fonte não foi integrada |
 | `unavailable` | API, credencial, resposta ou paginação indisponível/inconclusiva; evidência Git continua válida |
 
-Mesmo com `integrated`, a fonte continua ausente e a rodada retorna **4**, sem alterar fontes, definição, revisões ou publicação. Para retirar a fonte, revise e edite a definição por `share`, criando nova versão e candidata. Evidência MR não autoriza promoção automática nem aprova CI. Só relatórios locais contêm essa consulta; `inspect` mostra o estado canônico, sem ela.
+No padrão `block`, mesmo com `integrated`, a fonte continua ausente e a rodada retorna **4**, sem alterar fontes, definição, revisões ou publicação. Para retirar a fonte, revise e edite a definição por `share`, criando nova versão e candidata. Evidência MR isolada não autoriza promoção automática nem aprova CI. A política `remove-integrated` pode usar essa prova, conforme o contrato abaixo. Só relatórios locais contêm essa consulta; `inspect` mostra o estado canônico, sem ela.
 
 A API usa apenas GET, sem redirecionamento ou retry. Os limites são 5s por requisição, 10s por busca/fonte, cinco páginas de 100 registros e 2 MiB por resposta, sempre respeitando o timeout total/cancelamento da rodada. Busca incompleta é descartada. Falhas 401/403/404/429/5xx ou timeout próprio do adaptador não transformam ausência em integração. `watch` mantém o intervalo normal da fonte ausente e consulta novamente na próxima rodada; reinicie após mudar a configuração local. Os testes usam HTTP/TLS locais e Git bare, sem validação de uma instalação GitLab real.
+
+## Remoção de fontes integradas opt-in
+
+Disponível conforme o [ADR-0013](../architecture/adr/0013-integrated-source-removal.md). Atualize todas as instalações antes de ativar: clientes anteriores recusam o campo compartilhado `missingSourcePolicy` e composições sem fontes. Desativar não remove as revisões históricas incompatíveis.
+
+```sh
+./bin/git-compose share --config installation.local.yaml --definition composition.local.yaml \
+  --target compose/hml-01/financeiro --missing-source remove-integrated \
+  --expected SHA_ATUAL_DO_CONTROLE
+./bin/git-compose reconcile --config installation.local.yaml --repository financeiro \
+  --composition hml-01-financeiro --format json
+```
+
+A política é independente da promoção: acrescente `--mode automatic` se também quiser essa automação; o padrão continua manual. `share --missing-source block` ou omitir a flag numa edição desabilita a remoção. `prepare`, `resume` e `compose` não retiram fontes.
+
+Após ativar/editar a definição, preserve uma revisão enquanto as fontes ainda existem. A remoção exige snapshots da versão/digest vigentes e prova de integração de **todos os SHAs preservados** de cada fonte ausente, inclusive checkpoints, contra a mesma base capturada. Pode usar ancestralidade Git ou MR com head exato e merge/squash ancestral da base. Sem snapshot vigente, com base ausente, prova ambígua ou API necessária indisponível, mantém definição e publicação, saída 4. Uma única fonte sem prova bloqueia toda a retirada.
+
+Antes de gravar, a rodada reconsulta as ausências/SHAs e captura as fontes remanescentes. Mudança de entrada retorna 3 (`snapshot_changed`), sem editar a definição; `watch` recomeça com backoff. A nova definição mantém a ordem restante e é preservada junto com a candidata/checkpoint em **um único CAS atômico**. Conflito retorna 1, com checkpoint da nova versão; falha operacional antes da preservação não publica a definição. CAS perdido retorna 4; resultado desconhecido exige inspeção. As revisões antigas continuam recuperáveis.
+
+Se todas as fontes saírem, a definição passa a `sources: []`: candidata igual à base, zero etapas. Campo ausente/nulo continua inválido. A próxima rodada reutiliza o snapshot ou acompanha a base. No modo manual, a publicação anterior permanece; no automático, a candidata preservada passa pelas verificações usuais de histórico e promoção.
+
+O relatório local inclui `reconciliation.sourceRemoval` com estado `blocked`, `failed` ou `preserved`, versões, fontes e prova por revisão/SHA. Texto mostra a transição e as referências; JSON inclui os MRs correlacionados. `preserved` não significa promovida. `failed` pode ter resultado remoto desconhecido: use `inspect`. A consulta detalhada fica no relatório local; Git conserva o histórico da definição e os snapshots das revisões.
+
+O consentimento cobre os snapshots conhecidos; commits nunca preservados não podem ser inferidos após exclusão. Branch pode reaparecer depois da última observação, pois CAS protege controle/candidata, sem bloquear fontes. A retirada não apaga branches remotas nem se desfaz sozinha. Para reintroduzir uma fonte ou remover uma fonte sem prova automática, edite explicitamente a definição por `share`.

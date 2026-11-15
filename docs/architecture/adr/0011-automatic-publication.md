@@ -6,6 +6,8 @@
 
 **Evolução MR:** o [ADR-0012](0012-merge-request-evidence.md) acrescenta evidências opcionais de integração; mantém bloqueio por fonte ausente e remoção explícita. As menções a MR futuro abaixo registram o escopo original deste ADR.
 
+**Evolução de remoção:** o [ADR-0013](0013-integrated-source-removal.md) permite remoção opt-in de fontes integradas e `sources: []`. Menções ao bloqueio obrigatório e remoção futura abaixo registram o contrato anterior.
+
 ## Contexto
 
 O runner e o acompanhamento local já preparam/reutilizam revisões, mas sempre exigiam promoção manual. Automatizar essa decisão precisa de consentimento compartilhado, evidência atual e do mesmo protocolo de propriedade/CAS, sem tornar uma candidata divergente elegível apenas por repetir a rodada.

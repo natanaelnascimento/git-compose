@@ -75,6 +75,12 @@ func WriteText(w io.Writer, r composition.Report) error {
 		text += fmt.Sprintf("Revisão preservada: %s\nCoordenação: %s\nConfira o modo e a publicação com inspect.\n", r.RevisionID, r.ControlVersion)
 	}
 	if r.Reconciliation != nil {
+		if removal := r.Reconciliation.SourceRemoval; removal != nil {
+			text += fmt.Sprintf("Remoção de fontes: %s; definição %s → %s\n", removal.State, removal.PreviousVersion, removal.Version)
+			for _, proof := range removal.Evidence {
+				text += fmt.Sprintf("  %q %s; revisão %s; integração=%s\n", proof.Change.Name, proof.Change.PreviousSHA, proof.Revision, proof.Change.Integration)
+			}
+		}
 		if p := r.Reconciliation.Publication; p != nil {
 			text += fmt.Sprintf("Promoção automática: %s; destino %q; revisão publicada %s\n", p.State, p.Target, p.Revision)
 			if p.PreviousRevision != "" {
