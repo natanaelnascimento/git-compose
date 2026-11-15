@@ -3,13 +3,18 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/natanaelnascimento/git-compose/internal/composition"
+	"github.com/natanaelnascimento/git-compose/internal/config"
 )
 
 func TestReconcileCLIReportsReadyAndConflictWithoutDuplicating(t *testing.T) {
@@ -46,6 +51,63 @@ func TestReconcileCLIReportsReadyAndConflictWithoutDuplicating(t *testing.T) {
 				t.Fatal("reconciliation report not saved")
 			}
 		})
+	}
+}
+
+func TestReconcileRoundWiresOptionalEvidenceAndSavesBlockedDiagnostic(t *testing.T) {
+	i, d := cliFixture(t, false)
+	sharedCLI(t, 0, nil, "share", "--config", i, "--definition", d, "--target", "compose/hml-01/app", "--mode", "automatic", "--expected", "absent")
+	var first composition.Report
+	sharedCLI(t, 0, &first, "reconcile", "--config", i, "--repository", "app", "--composition", "sample")
+	installation, err := config.LoadInstallation(i)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote := installation.Remote("app")
+	before := watchGit(t, remote, "show-ref")
+	watchGit(t, remote, "update-ref", "-d", "refs/heads/feature/one")
+	absent := watchGit(t, remote, "show-ref")
+	if before == absent {
+		t.Fatal("fixture source was not removed")
+	}
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if strings.HasSuffix(r.URL.Path, "/merge_requests") {
+			if r.URL.Query().Get("source_branch") != "feature/one" || r.URL.Query().Get("target_branch") != "main" {
+				t.Error("wrong MR query")
+			}
+			fmt.Fprint(w, "[]")
+		} else {
+			fmt.Fprint(w, `{"id":42,"path_with_namespace":"team/app"}`)
+		}
+	}))
+	defer server.Close()
+	// Production settings require HTTPS and matching remote identity. Inject
+	// only this local test endpoint after loading the bare fixture's catalog.
+	for index := range installation.Repositories {
+		if installation.Repositories[index].ID == "app" {
+			installation.Repositories[index].GitLab = &config.GitLab{URL: server.URL, Project: "team/app"}
+		}
+	}
+	run, r, err := reconcileRound(context.Background(), installation, "app", "sample", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out, stderr strings.Builder
+	if code := saveSharedReport(run, r, "json", &out, &stderr); code != 4 {
+		t.Fatalf("missing source became successful: %d %s", code, stderr.String())
+	}
+	var saved composition.Report
+	data, err := os.ReadFile(filepath.Join(run.Directory, "report.json"))
+	if err != nil || json.Unmarshal(data, &saved) != nil {
+		t.Fatal("diagnostic was not saved")
+	}
+	if calls != 2 || saved.Reconciliation.Changes[1].MergeRequests.State != "not_found" || !strings.Contains(out.String(), "mergeRequests") {
+		t.Fatalf("provider not connected to local output: %d %s", calls, out.String())
+	}
+	if absent != watchGit(t, remote, "show-ref") {
+		t.Fatal("optional diagnostic altered publication or control")
 	}
 }
 

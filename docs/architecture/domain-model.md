@@ -1,6 +1,6 @@
 # Modelo de domínio e fluxo de composição
 
-Modelo do produto completo. Composição local, revisões compartilhadas, retomada local e promoção manual estão implementadas nos [contratos local](../deployment/local.md) e [compartilhado](../deployment/collaboration.md). Reconciliação finita/contínua e promoção automática opt-in estão implementadas no [contrato de reconciliação](../deployment/reconciliation.md). Remoção automática de fontes e metadados MR continuam futuros.
+Modelo do produto completo. Composição local, revisões compartilhadas, retomada local e promoção manual estão implementadas nos [contratos local](../deployment/local.md) e [compartilhado](../deployment/collaboration.md). Reconciliação finita/contínua e promoção automática opt-in estão implementadas no [contrato de reconciliação](../deployment/reconciliation.md). Evidência MR opcional e local está implementada no [ADR-0012](adr/0012-merge-request-evidence.md); remoção automática de fontes continua futura.
 
 ## Entidades
 

@@ -1,0 +1,12 @@
+# Integração opcional de diagnóstico MR; contrato do ADR-0012.
+schemaVersion: 1
+repositories:
+  - id: financeiro
+    remote: https://gitlab.example.com/equipe/financeiro.git
+    gitlab:
+      url: https://gitlab.example.com
+      project: equipe/financeiro
+      # Defina esta variável no ambiente, usando um token de leitura da API.
+      # Omita tokenEnvironment para acesso anônimo a projeto público.
+      tokenEnvironment: GITLAB_READ_TOKEN
+stateDirectory: ./.git-compose

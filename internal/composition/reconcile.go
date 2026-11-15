@@ -29,12 +29,13 @@ type AutomaticPublication struct {
 }
 
 type InputChange struct {
-	Name        string `json:"name"`
-	Position    int    `json:"position"`
-	PreviousSHA string `json:"previousSha,omitempty"`
-	CurrentSHA  string `json:"currentSha,omitempty"`
-	State       string `json:"state"`
-	Integration string `json:"integration,omitempty"`
+	Name          string                `json:"name"`
+	Position      int                   `json:"position"`
+	PreviousSHA   string                `json:"previousSha,omitempty"`
+	CurrentSHA    string                `json:"currentSha,omitempty"`
+	State         string                `json:"state"`
+	Integration   string                `json:"integration,omitempty"`
+	MergeRequests *MergeRequestEvidence `json:"mergeRequests,omitempty"`
 }
 
 type ReconciliationGit interface {
@@ -46,6 +47,7 @@ type ReconciliationGit interface {
 
 type ReconcileRequest struct {
 	RunID, Composition, Remote, Workspace string
+	MergeRequests                         MergeRequestProvider
 }
 
 // Reconcile performs one finite round against canonical state. It can preserve
@@ -132,6 +134,10 @@ func Reconcile(ctx context.Context, git ReconciliationGit, control Control, req 
 	}
 	report.Reconciliation.Changes = changes
 	if missing {
+		if err := enrichMissingSources(ctx, git, req.MergeRequests, changes, observed.Inputs[0]); err != nil {
+			failReport(&report, err)
+			return
+		}
 		failReport(&report, sharedFailure("missing_branch", "base ou fonte ausente; definição e revisões preservadas, sem remoção automática de fontes"))
 		return
 	}

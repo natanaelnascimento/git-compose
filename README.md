@@ -4,7 +4,7 @@
 
 Componha branches de várias squads para homologar um conjunto de mudanças sem alterar as branches de origem. Cada composição parte de uma branch-base explícita, aplica fontes em ordem e preserva revisões rastreáveis. A publicação em uma branch estável permite aproveitar o CI/CD que a equipe já utiliza.
 
-**Estado atual:** CLI local com revisões, colaboração, reconciliação finita e acompanhamento contínuo. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. `reconcile` executa uma rodada; `watch` acompanha uma composição com intervalo, backoff e jitter. Ambos reutilizam snapshots existentes ou preparam uma nova candidata; composições registradas com `share --mode automatic` podem promover revisões elegíveis com CAS. O padrão continua manual. Remoção automática de fontes, metadados MR, API, frontend e imagem de aplicação continuam planejados.
+**Estado atual:** CLI local com revisões, colaboração, reconciliação finita e acompanhamento contínuo. Além da composição isolada, compartilha definições, preserva revisões/checkpoints no mesmo remoto, retoma resolução local e promove manualmente com push atômico e CAS. `reconcile` executa uma rodada; `watch` acompanha uma composição com intervalo, backoff e jitter. Ambos reutilizam snapshots existentes ou preparam uma nova candidata; composições registradas com `share --mode automatic` podem promover revisões elegíveis com CAS. O padrão continua manual. A integração opcional GitLab enriquece o diagnóstico de fontes ausentes com evidências de MR, inclusive squash/rebase, sem remover fontes. API, frontend, remoção automática e imagem de aplicação continuam planejados.
 
 ## Executar a CLI
 
@@ -95,7 +95,7 @@ Veja a [definição ilustrativa](examples/composition.example.yaml) e o [modelo 
 | Preparar a futura interface | [Princípios de design](docs/design/design-system.md) |
 | Entender os modos de instalação | [Local](docs/deployment/local.md), [Docker](docs/deployment/docker.md) e [CI](docs/deployment/ci.md) |
 
-O [índice completo](docs/README.md) inclui o roadmap e a estrutura do código. Contrato local, protocolo compartilhado e resolução estão nos [ADRs](docs/architecture/adr/README.md). Remoção automática de fontes, metadados MR e capacidades de servidor descrevem a evolução planejada.
+O [índice completo](docs/README.md) inclui o roadmap e a estrutura do código. Contrato local, protocolo compartilhado e resolução estão nos [ADRs](docs/architecture/adr/README.md). O [diagnóstico MR opcional](docs/deployment/reconciliation.md#evidência-opcional-de-merge-requests-gitlab) já está disponível. Remoção automática de fontes e capacidades de servidor descrevem a evolução planejada.
 
 ## Contribuição e licença
 

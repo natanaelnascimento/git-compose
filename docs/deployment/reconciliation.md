@@ -62,7 +62,7 @@ Não há remoção automática de fontes, coleta de revisões ou dependência de
   --timeout 5m --format json
 ```
 
-A primeira rodada começa imediatamente. As seguintes começam depois da conclusão da anterior e da espera calculada; não se sobrepõem nem acumulam atrasos. Cada uma relê o controle/definição no remoto, usa o mesmo `Reconcile`, preserva com CAS e mantém seu próprio workspace/relatório. O YAML v1 não muda. Catálogo e caminhos locais são carregados no início; reinicie o processo após alterar a configuração de instalação.
+A primeira rodada começa imediatamente. As seguintes começam depois da conclusão da anterior e da espera calculada; não se sobrepõem nem acumulam atrasos. Cada uma relê o controle/definição no remoto, usa o mesmo `Reconcile`, preserva com CAS e mantém seu próprio workspace/relatório. A definição YAML v1 não muda; a configuração local pode optar pelo diagnóstico MR descrito abaixo. Catálogo e caminhos locais são carregados no início; reinicie o processo após alterar a configuração de instalação.
 
 | Opção | Padrão | Contrato |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ O exemplo mostra falha de leitura antes de obter o controle, com jitter desativa
 
 Ctrl+C e SIGTERM cancelam também a espera e retornam 130 quando o resultado é conhecido. Interrupção durante push pode encerrar com 3 por resultado desconhecido. Falha ao escrever a saída encerra com 3; a revisão pode já ter sido preservada, então confira o remoto. Reiniciar deduplica usando o estado remoto, sem cursor local.
 
-Cada rodada conserva workspace e relatório, mesmo sem mudanças. Monitore o disco e encerre o acompanhamento antes de limpar execuções locais manualmente; não existe GC automático. Erro genérico de Git pode representar rede, permissões ou capacidade e continuar com backoff até intervenção. Agrupamento de composições, cache compartilhado, MR, servidor e remoção automática de fontes continuam pendentes. O runner de CI pode seguir com `reconcile` finito. O [ADR-0010](../architecture/adr/0010-local-continuous-reconciliation.md) registra as decisões deste incremento.
+Cada rodada conserva workspace e relatório, mesmo sem mudanças. Monitore o disco e encerre o acompanhamento antes de limpar execuções locais manualmente; não existe GC automático. Erro genérico de Git pode representar rede, permissões ou capacidade e continuar com backoff até intervenção. Agrupamento de composições, cache compartilhado, eventos de provedor, servidor e remoção automática de fontes continuam pendentes. O runner de CI pode seguir com `reconcile` finito. O [ADR-0010](../architecture/adr/0010-local-continuous-reconciliation.md) registra as decisões deste incremento.
 
 ## Promoção automática opt-in
 
@@ -109,3 +109,40 @@ Sem publicação anterior, uma candidata válida pode criar o destino se ele est
 O relatório JSON local inclui `reconciliation.publication`: `state` (`promoted`, `unchanged`, `blocked`, `failed`), `target`, `revision` quando confirmada, `previousRevision` e `changes` da comparação com a publicação anterior, e `observedAt` da consulta final quando realizada. O texto também mostra o resultado. `unchanged` confirma o resultado já publicado sem alterar refs/metadados; o ID publicado pode ser de outra revisão com o mesmo commit. A evidência local não entra no controle nem na revisão preservada.
 
 Falha após preservação não descarta a candidata. CAS perdido, destino divergente, tag incompatível e resultado desconhecido encerram o acompanhamento; use `inspect` antes de decidir outra operação. Falha ao gravar relatório/saída pode ocorrer após uma promoção bem-sucedida e não desfaz o remoto. A promoção não executa nem valida builds, CI, deploys ou aprovações MR. O operador opta por esse critério de elegibilidade; remoção automática de fontes continua indisponível.
+
+
+## Evidência opcional de merge requests GitLab
+
+Disponível em `reconcile` e `watch`, conforme o [ADR-0012](../architecture/adr/0012-merge-request-evidence.md). Configure o repositório local como no [exemplo GitLab](../../examples/installation.gitlab.example.yaml):
+
+```yaml
+schemaVersion: 1
+repositories:
+  - id: financeiro
+    remote: https://gitlab.example.com/equipe/financeiro.git
+    gitlab:
+      url: https://gitlab.example.com
+      project: equipe/financeiro
+      tokenEnvironment: GITLAB_READ_TOKEN
+stateDirectory: ./.git-compose
+```
+
+Forneça o valor de `GITLAB_READ_TOKEN` pelo mecanismo de segredos do seu ambiente, com acesso de leitura da API ao projeto. O arquivo contém somente o nome da variável. Se ela estiver configurada mas vazia/ausente, a evidência fica indisponível. Para acesso anônimo a projeto público, omita `tokenEnvironment`. Autenticação Git permanece independente. Sem `gitlab`, nenhum acesso à API é feito.
+
+A URL exige HTTPS com certificado confiável pelo sistema, pode ter prefixo como `/gitlab` e não aceita credenciais, query ou fragmento. `project` usa caminho com namespace/subgrupos, correspondente ao remoto; IDs numéricos não são aceitos. SSH exige mesmo hostname/projeto da API, podendo ter porta diferente. Hosts SSH separados e aliases não são suportados neste incremento. Remotos HTTPS precisam corresponder também à origem e ao prefixo. Configuração incompatível é recusada antes da execução. Clientes antigos recusam o campo `gitlab` local; os formatos compartilhados continuam compatíveis.
+
+A consulta ocorre somente para fonte ausente, com SHA preservado e base disponível, quando ancestralidade ainda não comprova integração. Um MR deve estar integrado no mesmo projeto, sem fork, com origem/destino correspondentes e `sha` exatamente igual ao SHA preservado. O commit resultante de merge ou squash precisa ser ancestral da base observada. Isso permite identificar squash e rebase com metadados correspondentes. Head diferente, inclusive após rebase, não comprova o snapshot anterior. Objetos ausentes não são buscados por SHAs da API.
+
+O relatório JSON ganha `reconciliation.changes[].mergeRequests` e a saída em texto mostra o estado, o projeto, o número do MR e os SHAs correlacionados. `observedAt` registra o início da consulta desta fonte. Os estados são:
+
+| Estado | Significado |
+| --- | --- |
+| `integrated` | Resultado do MR correlacionado pertence à base observada; `integration` também indica `integrated` |
+| `unproven` | MR corresponde ao snapshot, mas seus resultados disponíveis não são ancestrais da base |
+| `unknown` | MR corresponde ao snapshot, mas faltam resultado ou objetos para concluir |
+| `not_found` | Consulta completa sem MR correspondente ao SHA preservado; não significa que a fonte não foi integrada |
+| `unavailable` | API, credencial, resposta ou paginação indisponível/inconclusiva; evidência Git continua válida |
+
+Mesmo com `integrated`, a fonte continua ausente e a rodada retorna **4**, sem alterar fontes, definição, revisões ou publicação. Para retirar a fonte, revise e edite a definição por `share`, criando nova versão e candidata. Evidência MR não autoriza promoção automática nem aprova CI. Só relatórios locais contêm essa consulta; `inspect` mostra o estado canônico, sem ela.
+
+A API usa apenas GET, sem redirecionamento ou retry. Os limites são 5s por requisição, 10s por busca/fonte, cinco páginas de 100 registros e 2 MiB por resposta, sempre respeitando o timeout total/cancelamento da rodada. Busca incompleta é descartada. Falhas 401/403/404/429/5xx ou timeout próprio do adaptador não transformam ausência em integração. `watch` mantém o intervalo normal da fonte ausente e consulta novamente na próxima rodada; reinicie após mudar a configuração local. Os testes usam HTTP/TLS locais e Git bare, sem validação de uma instalação GitLab real.
