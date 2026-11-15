@@ -4,6 +4,8 @@
 - Data: 2026-11-15
 - Resolve parcialmente: D-07 e credenciais de leitura MR de D-09; complementa os ADRs 0005 e 0009
 
+**Evolução de remoção:** o [ADR-0013](0013-integrated-source-removal.md) permite remoção opt-in de fontes integradas e `sources: []`. Menções ao bloqueio obrigatório e remoção futura abaixo registram o contrato anterior.
+
 ## Contexto
 
 Ancestralidade do SHA preservado da fonte contra a base não comprova uma integração por squash ou rebase. Um MR com nome de branch igual também não basta: a branch pode ter sido reutilizada, o MR pode vir de um fork ou apontar para outra base. A evidência deve explicar uma ausência sem autorizar remoção ou publicação.

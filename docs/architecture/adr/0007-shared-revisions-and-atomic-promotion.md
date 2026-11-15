@@ -6,6 +6,8 @@
 
 **Evolução:** o [ADR-0011](0011-automatic-publication.md) amplia `mode` com `automatic` e usa este mesmo protocolo de promoção na reconciliação. O contrato original abaixo registra o escopo manual da etapa 2.
 
+**Evolução de remoção:** o [ADR-0013](0013-integrated-source-removal.md) permite remoção opt-in de fontes integradas e `sources: []`. Menções ao bloqueio obrigatório e remoção futura abaixo registram o contrato anterior.
+
 ## Contexto
 
 A CLI local já compõe snapshots. Compartilhar exige uma autoridade para definições, revisões e propriedade de destinos, além de impedir que uma candidata de definição antiga vença apenas por conhecer a ponta da branch de publicação. Um lock local não coordena instalações independentes.

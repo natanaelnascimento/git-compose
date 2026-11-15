@@ -19,11 +19,16 @@ func ValidObjectID(s string) bool { return objectID.MatchString(s) }
 
 func ValidMode(s string) bool { return s == "manual" || s == "automatic" }
 
+func ValidMissingSourcePolicy(s string) bool {
+	return s == "" || s == "block" || s == "remove-integrated"
+}
+
 type SharedDefinition struct {
-	Version    string     `json:"version"`
-	Definition Definition `json:"definition"`
-	Target     string     `json:"target"`
-	Mode       string     `json:"mode"`
+	Version             string     `json:"version"`
+	Definition          Definition `json:"definition"`
+	Target              string     `json:"target"`
+	Mode                string     `json:"mode"`
+	MissingSourcePolicy string     `json:"missingSourcePolicy,omitempty"`
 }
 
 type Revision struct {
@@ -80,7 +85,7 @@ func (c Control) Validate() error {
 	inputs, targets := map[string]bool{}, map[string]bool{}
 	for id, record := range c.Definitions {
 		d := record.Definition
-		if d.Validate() != nil || id != d.ID || d.Repository != c.RepositoryID || !ValidID(record.Version) || !ValidMode(record.Mode) || !writableBranch(record.Target) || targets[record.Target] {
+		if d.Validate() != nil || id != d.ID || d.Repository != c.RepositoryID || !ValidID(record.Version) || !ValidMode(record.Mode) || !ValidMissingSourcePolicy(record.MissingSourcePolicy) || !writableBranch(record.Target) || targets[record.Target] {
 			return bad()
 		}
 		targets[record.Target] = true
@@ -109,7 +114,7 @@ func (c Control) Validate() error {
 		if r.Report.Workspace != "" || r.Report.ReportPath != "" || r.Report.ControlVersion != "" || r.Report.Reconciliation != nil || r.Report.WorkspaceRetained || !r.Report.Preserved || r.Report.RevisionID != id {
 			return bad()
 		}
-		if r.Definition.Version != r.DefinitionVersion || r.Definition.Definition.Validate() != nil || r.Definition.Definition.ID != r.Composition || r.Definition.Definition.Repository != c.RepositoryID || r.Report.Snapshot.DefinitionDigest != r.Definition.Definition.Digest() || !ValidMode(r.Definition.Mode) || !writableBranch(r.Definition.Target) {
+		if r.Definition.Version != r.DefinitionVersion || r.Definition.Definition.Validate() != nil || r.Definition.Definition.ID != r.Composition || r.Definition.Definition.Repository != c.RepositoryID || r.Report.Snapshot.DefinitionDigest != r.Definition.Definition.Digest() || !ValidMode(r.Definition.Mode) || !ValidMissingSourcePolicy(r.Definition.MissingSourcePolicy) || !writableBranch(r.Definition.Target) {
 			return bad()
 		}
 		branches := append([]string{r.Definition.Definition.Base}, r.Definition.Definition.Sources...)
@@ -138,7 +143,7 @@ func (c Control) Validate() error {
 }
 
 func validCheckpoint(r Report) bool {
-	if r.SchemaVersion != 1 || r.Snapshot == nil || len(r.Snapshot.Inputs) < 2 || r.Failure != nil || !ValidObjectID(r.LastValidCommit) {
+	if r.SchemaVersion != 1 || r.Snapshot == nil || len(r.Snapshot.Inputs) < 1 || r.Failure != nil || !ValidObjectID(r.LastValidCommit) {
 		return false
 	}
 	if r.State != "ready" && r.State != "awaiting_resolution" {
@@ -152,7 +157,7 @@ func validCheckpoint(r Report) bool {
 			return false
 		}
 	}
-	if len(r.Steps) == 0 || len(r.Steps) > len(r.Snapshot.Inputs)-1 {
+	if len(r.Steps) > len(r.Snapshot.Inputs)-1 {
 		return false
 	}
 	previous := r.Snapshot.Inputs[0].SHA
@@ -172,13 +177,18 @@ func validCheckpoint(r Report) bool {
 }
 
 func Share(ctx context.Context, store Coordination, remote string, c Control, d Definition, target, mode, expected, operation string) (Control, error) {
+	return ShareWithPolicy(ctx, store, remote, c, d, target, mode, "block", expected, operation)
+}
+
+// ShareWithPolicy registers explicit publication and missing-source policies.
+func ShareWithPolicy(ctx context.Context, store Coordination, remote string, c Control, d Definition, target, mode, missingSourcePolicy, expected, operation string) (Control, error) {
 	if expected == "absent" {
 		expected = ""
 	}
 	if expected != c.Version || (expected != "" && !ValidObjectID(expected)) {
 		return c, sharedFailure("concurrent_update", "versão esperada diverge do remoto; inspecione e reconcilie a definição")
 	}
-	if !ValidID(operation) || d.Validate() != nil || !writableBranch(target) || !ValidMode(mode) {
+	if !ValidID(operation) || d.Validate() != nil || !writableBranch(target) || !ValidMode(mode) || !ValidMissingSourcePolicy(missingSourcePolicy) {
 		return c, sharedFailure("invalid_input", "definição, operação ou destino inválido")
 	}
 	if c.Version == "" {
@@ -189,7 +199,10 @@ func Share(ctx context.Context, store Coordination, remote string, c Control, d 
 	}
 	d.Repository = c.RepositoryID
 	c.Definitions = maps.Clone(c.Definitions)
-	c.Definitions[d.ID] = SharedDefinition{Version: operation, Definition: d, Target: target, Mode: mode}
+	if missingSourcePolicy == "block" {
+		missingSourcePolicy = ""
+	}
+	c.Definitions[d.ID] = SharedDefinition{Version: operation, Definition: d, Target: target, Mode: mode, MissingSourcePolicy: missingSourcePolicy}
 	if err := c.Validate(); err != nil {
 		return c, sharedFailure("invalid_input", "destino, base ou fontes colidem com entradas, destinos ou namespace de coordenação")
 	}

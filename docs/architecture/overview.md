@@ -2,7 +2,7 @@
 
 ## Direção aceita
 
-Implementado hoje: CLI local, validação YAML v1, captura verificada de snapshot, merges isolados, relatórios, coordenação/revisões compartilhadas, resolução local, promoção manual, reconciliação finita e acompanhamento contínuo local. Promoção automática opt-in está implementada no [ADR-0011](adr/0011-automatic-publication.md); diagnóstico opcional de integração MR está implementado no [ADR-0012](adr/0012-merge-request-evidence.md). Servidor e remoção automática de fontes continuam futuros. Veja os [ADRs](adr/README.md) para os contratos de cada incremento.
+Implementado hoje: CLI local, validação YAML v1, captura verificada de snapshot, merges isolados, relatórios, coordenação/revisões compartilhadas, resolução local, promoção manual, reconciliação finita e acompanhamento contínuo local. Promoção automática opt-in está implementada no [ADR-0011](adr/0011-automatic-publication.md); diagnóstico opcional de integração MR está implementado no [ADR-0012](adr/0012-merge-request-evidence.md). Remoção opt-in de fontes integradas está implementada no [ADR-0013](adr/0013-integrated-source-removal.md); servidor continua futuro. Veja os [ADRs](adr/README.md) para os contratos de cada incremento.
 
 Monólito modular em Go, local-first e com servidor opcional. Composition Core concentra domínio e casos de uso; adaptadores lidam com Git CLI, configuração, armazenamento, HTTP e provedores. CLI, servidor e runner compartilham a mesma semântica.
 

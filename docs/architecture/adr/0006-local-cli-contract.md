@@ -5,6 +5,8 @@
 
 **Evolução em 2026-11-05:** o escopo original abaixo é detalhado pelos [ADR-0007](0007-shared-revisions-and-atomic-promotion.md) e [ADR-0008](0008-checkpoint-resolution.md), que fecham D-02/D-03/D-04/D-06 para colaboração e promoção manual. Políticas automáticas permanecem futuras.
 
+**Evolução de remoção:** o [ADR-0013](0013-integrated-source-removal.md) permite remoção opt-in de fontes integradas e `sources: []`. Menções ao bloqueio obrigatório e remoção futura abaixo registram o contrato anterior.
+
 ## Contexto
 
 O primeiro incremento precisa compor e diagnosticar com Git real antes de introduzir escrita remota. D-01 deixou versões e formato da CLI abertos; os exemplos `draft-1` não eram contratos de parser. D-05 precisa de uma política mínima de relatório e workspace sem antecipar SQLite ou coleta automática.

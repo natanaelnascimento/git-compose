@@ -54,8 +54,8 @@ func (d Definition) Validate() error {
 	if !ValidBranch(d.Base) {
 		return fmt.Errorf("base deve ser um nome curto de branch válido")
 	}
-	if len(d.Sources) == 0 {
-		return fmt.Errorf("sources deve conter ao menos uma branch")
+	if d.Sources == nil {
+		return fmt.Errorf("sources deve ser uma lista explícita; use [] para acompanhar somente a base")
 	}
 	seen := map[string]bool{d.Base: true}
 	for i, source := range d.Sources {

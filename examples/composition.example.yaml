@@ -9,3 +9,5 @@ sources:
 
 # Lista ordenada de nomes; SHAs de base/fontes são capturados na execução.
 # Campos de políticas e publicação ainda não são aceitos neste schema.
+
+# Use sources: [] para acompanhar somente a base, sem fontes adicionais.
