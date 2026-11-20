@@ -58,6 +58,6 @@ A promoção manual valida a versão da definição e atualiza controle/destino 
 
 - **Local:** CLI + Git + configuração/cache local; sem PostgreSQL. Modo web local, depois, pode servir o mesmo frontend pelo executável Go, com acesso por loopback e proteção de sessão/origem a definir.
 - **Runner:** execução finita, com credenciais fornecidas pelo CI e o mesmo protocolo de coordenação. Não depende de servidor próprio.
-- **Central:** API e worker no mesmo app Go e PostgreSQL em segundo container já disponíveis no [primeiro incremento](../deployment/server.md). Frontend estático será servido pelo app na etapa 5. Sem Redis, broker ou worker separado no MVP.
+- **Central:** API e worker no mesmo app Go e PostgreSQL em segundo container já disponíveis no [primeiro incremento](../deployment/server.md). A [bancada web opt-in](../deployment/web.md) já é servida pelo app, com sessão de operador e as mesmas operações API/Core (ADR-0019). Sem Redis, broker ou worker separado no MVP.
 
 O [ADR-0001](adr/0001-local-first.md) explica os trade-offs. Startup e operação de cada modo estão em [deployment](../deployment/local.md).

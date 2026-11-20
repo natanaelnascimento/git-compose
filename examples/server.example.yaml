@@ -28,6 +28,11 @@ polling:
 #   maxResultBytes: 1073741824 # 1 GiB de JSON SQL; zero desabilita
 # O token de operador dá acesso apenas aos escopos abaixo.
 # O destino deve corresponder à definição canônica no Git.
+# Interface de operador opcional; injete a variável no app e reinicie.
+# web:
+#   enabled: true
+#   publicOrigin: http://127.0.0.1:8080
+#   tokenEnvironment: GIT_COMPOSE_WEB_TOKEN
 scopes:
   - repository: financeiro
     composition: hml-01-financeiro

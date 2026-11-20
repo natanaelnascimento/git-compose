@@ -1,8 +1,7 @@
 # Servidor opcional por Docker Compose
 
 O [Compose](../../deploy/docker/compose.example.yaml) agora constrói um app real,
-com API e worker Go, acompanhado de PostgreSQL 17.7 fixado por digest. O frontend
-continua para a etapa 5. Não há imagem de app publicada; o build é local.
+com API e worker Go, acompanhado de PostgreSQL 17.7 fixado por digest. A [bancada web opt-in](web.md) é compilada em estágio Node 24 e incorporada ao binário Go. Não há imagem de app publicada; o build é local.
 Veja o [contrato do servidor](server.md) e o [ADR-0014](../architecture/adr/0014-optional-server.md).
 
 ## Configurar e iniciar

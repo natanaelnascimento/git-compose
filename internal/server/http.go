@@ -280,6 +280,9 @@ func Handler(ctx context.Context, s Settings, store jobStore, engine inspector) 
 		writeJSON(w, 200, j)
 	})
 	expected := sha256.Sum256([]byte(s.Token))
+	if s.Web != nil && s.Web.Enabled {
+		mountWeb(mux, ctx, s, store, api)
+	}
 	mux.Handle("/v1/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Machine API: no cookies, browser sessions, or CORS. Origin-bearing
 		// requests are refused even with a valid token.

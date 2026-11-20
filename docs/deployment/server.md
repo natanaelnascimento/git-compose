@@ -2,7 +2,7 @@
 
 Disponível: API HTTP autenticada, fila PostgreSQL e worker sequencial para
 inspeção, reconciliação e promoção. Compartilhamento/edição de definição e resolução
-continuam na CLI. Polling central e webhooks GitLab opt-in estão disponíveis; frontend permanece futuro.
+continuam na CLI. Polling central e webhooks GitLab opt-in estão disponíveis; a [bancada web opt-in](web.md) oferece sessão de operador, inspeção e promoção.
 Os [ADRs 0014](../architecture/adr/0014-optional-server.md), [0015](../architecture/adr/0015-central-polling.md), [0016](../architecture/adr/0016-gitlab-webhooks.md) e [0017](../architecture/adr/0017-operational-retention.md) registram os contratos.
 
 ## Executar sem Docker

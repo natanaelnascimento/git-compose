@@ -1,6 +1,6 @@
 # Princípios do design system
 
-**Status:** direção inicial para a futura interface. Não há frontend, componentes ou identidade visual final implementados. Paleta, tipografia e tokens dependem da validação de D-10.
+**Status:** direção concretizada no primeiro incremento da bancada web, conforme [ADR-0019](../architecture/adr/0019-operator-web-interface.md). Tokens e componentes estão em [web/src/style.css](../../web/src/style.css) e [main.tsx](../../web/src/main.tsx). A evolução visual e a validação assistiva com usuários continuam em D-10.
 
 ## Ideia central: uma bancada de composição
 
