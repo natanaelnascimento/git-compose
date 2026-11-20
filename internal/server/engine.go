@@ -99,6 +99,17 @@ func (e Engine) Execute(ctx context.Context, j Job) (json.RawMessage, bool) {
 	remote := e.Settings.Installation.Remote(j.Repository)
 	c, err := git.ReadControl(ctx, remote)
 	if err != nil {
+		// Only this initial read can be retried automatically. No write has
+		// been attempted. Failures after entering the Core remain conservative,
+		// including response loss, CAS races and local report failures.
+		var failure *composition.Failure
+		if j.Trigger == "poll" && ctx.Err() == nil && errors.As(err, &failure) && (failure.Code == "git_failed" || failure.Code == "timeout") {
+			data, _ := json.Marshal(struct {
+				Failure   *composition.Failure `json:"failure"`
+				Retryable bool                 `json:"retryable"`
+			}{failure, true})
+			return data, false
+		}
 		return failed(err)
 	}
 	if err = validateScope(c, scope); err != nil {

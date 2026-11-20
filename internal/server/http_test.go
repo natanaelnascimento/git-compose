@@ -15,6 +15,12 @@ type unavailableStore struct{}
 func (unavailableStore) Ping(context.Context) error                { return fmt.Errorf("private-database-password") }
 func (unavailableStore) Enqueue(context.Context, Job) (Job, error) { panic("must not enqueue") }
 func (unavailableStore) Get(context.Context, string) (Job, error)  { panic("must not read") }
+func (unavailableStore) Acknowledge(context.Context, string, string) (Job, error) {
+	panic("must not acknowledge")
+}
+func (unavailableStore) List(context.Context, string, string, bool) ([]Job, error) {
+	panic("must not list")
+}
 
 func TestHTTPAuthenticationAndUnavailableDatabase(t *testing.T) {
 	s := Settings{Token: strings.Repeat("t", 32)}
@@ -26,6 +32,7 @@ func TestHTTPAuthenticationAndUnavailableDatabase(t *testing.T) {
 		{"/livez", "", "", 200}, {"/readyz", "", "", 503},
 		{"/v1/scopes", "", "", 401}, {"/v1/scopes", "wrong", "", 401},
 		{"/v1/scopes", s.Token, "https://example.com", 403}, {"/v1/scopes", s.Token, "", 503},
+		{"/v1/jobs/job-123456789012/acknowledge", "", "", 401},
 	} {
 		r := httptest.NewRequest("GET", test.path, nil)
 		if test.token != "" {
@@ -58,6 +65,9 @@ func TestHTTPRejectsUnscopedAndInvalidMutations(t *testing.T) {
 		{"/v1/repositories/app/compositions/hml/reconcile", "{} {}", "valid-key-12345678", "application/json", 400},
 		{"/v1/repositories/app/compositions/hml/promote", `{"revision":"x"}`, "valid-key-12345678", "application/json", 400},
 		{"/v1/repositories/app/compositions/hml/reconcile", strings.Repeat(" ", 1025) + "{}", "valid-key-12345678", "application/json", 400},
+		{"/v1/jobs/job-123456789012/acknowledge", "{}", "", "application/json", 400},
+		{"/v1/jobs/job-123456789012/acknowledge", `{"expected":"bad","remote":"x"}`, "", "application/json", 400},
+		{"/v1/jobs/job-123456789012/acknowledge", "{}", "", "text/plain", 415},
 	} {
 		req := httptest.NewRequest("POST", test.path, strings.NewReader(test.body))
 		req.Header.Set("Authorization", "Bearer "+s.Token)

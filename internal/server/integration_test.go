@@ -286,6 +286,7 @@ func TestServerLifecycleAndLostDatabaseLock(t *testing.T) {
 	dsn := database(t)
 	engine, _, _ := engineFixture(t)
 	settings := engine.Settings
+	settings.Polling = &PollingSettings{Enabled: true, Interval: "1s"}
 	settings.DatabaseURL = dsn
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

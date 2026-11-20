@@ -1,9 +1,9 @@
-# Servidor opcional — primeiro incremento
+# Servidor opcional
 
 Disponível: API HTTP autenticada, fila PostgreSQL e worker sequencial para
 inspeção, reconciliação e promoção. Compartilhamento/edição de definição e resolução
-continuam na CLI. Não há frontend, polling central ou webhooks neste incremento.
-O [ADR-0014](../architecture/adr/0014-optional-server.md) registra o contrato.
+continuam na CLI. Polling central opt-in está disponível; frontend e webhooks permanecem futuros.
+Os [ADRs 0014](../architecture/adr/0014-optional-server.md) e [0015](../architecture/adr/0015-central-polling.md) registram os contratos.
 
 ## Executar sem Docker
 
@@ -45,8 +45,10 @@ Inspeção consulta o Git; uma falha remota não fornece cache como se fosse atu
 | POST `/v1/repositories/{repo}/compositions/{id}/reconcile` | Enfileira uma rodada; corpo `{}` |
 | POST `/v1/repositories/{repo}/compositions/{id}/promote` | Enfileira promoção; corpo `{"revision":"ID","expected":"SHA_DO_CONTROLE"}` |
 | GET `/v1/jobs/{id}` | Estado e resultado durável do pedido |
+| GET `/v1/repositories/{repo}/compositions/{id}/jobs` | Até 50 jobs recentes, sem resultados; `?state=needs_inspection` lista até 50 pendências não reconhecidas, mais antigas primeiro |
+| POST `/v1/jobs/{id}/acknowledge` | Reconhece inspeção com corpo `{"expected":"SHA_ATUAL_DO_CONTROLE"}`; não repete o job |
 
-POST exige JSON e `Idempotency-Key`: ID único de 16–100 caracteres (letras/números,
+POST de reconcile/promote exige JSON e `Idempotency-Key`: ID único de 16–100 caracteres (letras/números,
 ponto, hífen ou sublinhado; primeiro caractere alfanumérico). Reutilize a mesma chave
 quando a resposta HTTP se perder. Outro payload com a mesma chave retorna 409.
 Um pedido ativo por alias de repositório evita colisões locais; outro cliente ainda
@@ -81,8 +83,12 @@ resposta perdida. Reconciliações identificam a execução em `result.runId`.
 
 ## Startup, restart e indisponibilidade
 
-O app obtém um advisory lock de sessão exclusivo por banco, inicializa schema v1
-numa transação e valida acesso às composições/destinos no Git antes de abrir HTTP.
+Schema v2 preserva os jobs existentes e acrescenta origem do pedido e reconhecimento
+de inspeção. Faça backup antes de atualizar; não há downgrade e o binário anterior
+recusa esse schema. A versão do YAML permanece 1.
+
+O app obtém um advisory lock de sessão exclusivo por banco, inicializa schema v2
+ou migra v1→v2 numa transação e valida acesso às composições/destinos no Git antes de abrir HTTP.
 Uma segunda instância ou schema incompatível impede startup. O lock é monitorado
 a cada segundo; perda da conexão cancela o servidor e os processos Git.
 
@@ -112,3 +118,61 @@ mantenha backup independente das refs de controle, tags de revisão e objetos Gi
 Retenha relatórios/workspaces de resoluções pendentes. Ao restaurar, inicie uma única
 instância, inspecione jobs interrompidos e compare Git antes de novas escritas.
 Ainda não há automação de backup/restore ou política de retenção.
+
+## Polling central opt-in
+
+Acrescente ao YAML do servidor e reinicie:
+
+```yaml
+polling:
+  enabled: true
+  interval: 30s
+  maxBackoff: 5m
+  jitter: 0.2
+```
+
+Ausente ou `enabled: false` mantém apenas pedidos explícitos. Todos os scopes
+autorizados são acompanhados; a primeira tentativa é imediata, quando a fila permite.
+Intervalo mínimo 1s, teto >= intervalo e jitter >=0 e <1. Os valores acima são padrões.
+O intervalo começa depois de concluir o job; rodadas perdidas não se acumulam.
+Há um job ativo por alias de repositório e um worker para a instalação; uma operação
+manual ou outro scope ocupado adia a rodada. Não há garantia de latência sob carga.
+
+Cada pedido tem ID novo e `trigger: poll`, mas consulta Git novamente e reutiliza
+snapshots existentes. Só uma alteração exige nova candidata. Promoção continua
+manual por padrão; política automática já registrada no Git pode promover com CAS.
+Conflitos preservados continuam em acompanhamento e exigem `resume` pela CLI.
+
+Uma falha Git na leitura inicial do controle, sem cancelamento e antes de entrar no
+Core, pode terminar com `result.retryable: true`. Backoff dobra até o teto e jitter
+subtrai até a fração configurada; uma rodada normal reseta o backoff. Outras falhas,
+inclusive fonte ausente, CAS perdido e resultado de push desconhecido, permanecem
+`needs_inspection`. Nenhum push é repetido automaticamente por causa de falha.
+
+Qualquer job não reconhecido em `needs_inspection`, inclusive pedido de API ou
+interrompido no restart, pausa novas rodadas automáticas de **todo o alias**. O
+laço apenas consulta SQL enquanto bloqueado. Pedidos manuais continuam disponíveis
+para correção, mas não reconhecem a pendência implicitamente.
+
+Para retomar, liste pendências em cada scope do alias, leia cada resultado por
+`GET /v1/jobs/{id}` e inspecione a composição pela API ou CLI. Confira controle,
+revisões preservadas e SHAs efetivos das refs; decida qualquer correção necessária.
+Então reconheça **cada job** com o SHA atual do controle retornado pela inspeção:
+
+```sh
+curl --fail-with-body -X POST http://127.0.0.1:8080/v1/jobs/ID_DO_JOB/acknowledge \
+  -H "Authorization: Bearer $GIT_COMPOSE_API_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"expected":"SHA_ATUAL_DO_CONTROLE"}'
+```
+
+Esse endpoint usa o mesmo token, dispensa Idempotency-Key, relê Git e recusa SHA
+antigo com 409. Guarda `inspectionVersion`, mantendo estado e resultado históricos.
+Não publica nem repete o job. A próxima rodada relê o remoto e respeita CAS;
+reconhecer não comprova automaticamente o resultado de uma publicação anterior.
+Uma pendência fora da allowlist exige restaurar seu scope para inspeção/reconhecimento.
+
+Reinício mantém bloqueios e jobs queued; descarta temporizadores/backoff em memória.
+Falha SQL encerra o serviço e shutdown cancela laços e worker. Jobs, relatórios e
+workspaces crescem a cada rodada mesmo sem mudança Git; monitore disco e banco,
+pois retenção/GC permanecem manuais. Webhooks não são necessários para acompanhar.

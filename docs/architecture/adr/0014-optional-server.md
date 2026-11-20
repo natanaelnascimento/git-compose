@@ -71,6 +71,10 @@ de decidir novas operações. Não há SLA, alta disponibilidade ou coleta autom
 
 ## Fora deste incremento
 
+Evolução posterior: o [ADR-0015](0015-central-polling.md) implementa polling central,
+reconhecimento de inspeção e migração SQL v1→v2. Os limites abaixo descrevem o
+incremento original.
+
 Polling central, backoff de jobs, webhooks GitLab, criação/edição de definições por
 API, resolução pela web, frontend, usuários com permissões distintas, OIDC, auditoria
 por pessoa, rotação de token sem restart e retenção automática. A CLI continua

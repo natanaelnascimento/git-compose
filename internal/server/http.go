@@ -19,6 +19,8 @@ type jobStore interface {
 	Ping(context.Context) error
 	Enqueue(context.Context, Job) (Job, error)
 	Get(context.Context, string) (Job, error)
+	Acknowledge(context.Context, string, string) (Job, error)
+	List(context.Context, string, string, bool) ([]Job, error)
 }
 
 type inspector interface {
@@ -52,6 +54,24 @@ func Handler(ctx context.Context, s Settings, store jobStore, engine inspector) 
 	})
 	api := http.NewServeMux()
 	api.HandleFunc("GET /v1/scopes", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.Scopes) })
+	api.HandleFunc("GET /v1/repositories/{repository}/compositions/{composition}/jobs", func(w http.ResponseWriter, r *http.Request) {
+		scope, ok := s.scope(r.PathValue("repository"), r.PathValue("composition"))
+		if !ok {
+			httpFailure(w, 404, "scope_not_found")
+			return
+		}
+		state := r.URL.Query().Get("state")
+		if state != "" && state != "needs_inspection" {
+			httpFailure(w, 400, "invalid_job_filter")
+			return
+		}
+		jobs, err := store.List(r.Context(), scope.Repository, scope.Composition, state != "")
+		if err != nil {
+			httpFailure(w, 503, "database_unavailable")
+			return
+		}
+		writeJSON(w, 200, jobs)
+	})
 	api.HandleFunc("GET /v1/repositories/{repository}/compositions/{composition}", func(w http.ResponseWriter, r *http.Request) {
 		scope, ok := s.scope(r.PathValue("repository"), r.PathValue("composition"))
 		if !ok {
@@ -126,6 +146,65 @@ func Handler(ctx context.Context, s Settings, store jobStore, engine inspector) 
 		}
 		if _, ok := s.scope(j.Repository, j.Composition); !ok {
 			httpFailure(w, 404, "job_not_found")
+			return
+		}
+		writeJSON(w, 200, j)
+	})
+	api.HandleFunc("POST /v1/jobs/{id}/acknowledge", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		if !composition.ValidID(id) {
+			httpFailure(w, 404, "job_not_found")
+			return
+		}
+		contentType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if contentType != "application/json" {
+			httpFailure(w, 415, "json_required")
+			return
+		}
+		var body *struct {
+			Expected string `json:"expected"`
+		}
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+		decoder.DisallowUnknownFields()
+		var extra any
+		if decoder.Decode(&body) != nil || body == nil || decoder.Decode(&extra) != io.EOF || !composition.ValidObjectID(body.Expected) {
+			httpFailure(w, 400, "invalid_inspection")
+			return
+		}
+		j, err := store.Get(r.Context(), id)
+		if errors.Is(err, ErrNotFound) {
+			httpFailure(w, 404, "job_not_found")
+			return
+		}
+		if err != nil {
+			httpFailure(w, 503, "database_unavailable")
+			return
+		}
+		scope, ok := s.scope(j.Repository, j.Composition)
+		if !ok {
+			httpFailure(w, 404, "job_not_found")
+			return
+		}
+		if j.State != "needs_inspection" {
+			httpFailure(w, 409, "inspection_not_required")
+			return
+		}
+		observed, err := engine.Inspect(r.Context(), scope)
+		if err != nil {
+			httpFailure(w, 503, "remote_unavailable_or_scope_changed")
+			return
+		}
+		if observed.Version != body.Expected {
+			httpFailure(w, 409, "inspection_version_changed")
+			return
+		}
+		j, err = store.Acknowledge(r.Context(), id, body.Expected)
+		if errors.Is(err, ErrBusy) {
+			httpFailure(w, 409, "inspection_conflict")
+			return
+		}
+		if err != nil {
+			httpFailure(w, 503, "database_unavailable")
 			return
 		}
 		writeJSON(w, 200, j)

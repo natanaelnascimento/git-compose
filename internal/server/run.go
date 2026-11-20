@@ -37,10 +37,12 @@ func Run(ctx context.Context, s Settings) error {
 		WriteTimeout: s.Timeout() + 5*time.Second, IdleTimeout: 30 * time.Second,
 		MaxHeaderBytes: 16 << 10,
 	}
-	errorsCh := make(chan error, 3)
+	errorsCh := make(chan error, 4)
 	workerDone := make(chan struct{})
 	go func() { defer close(workerDone); err := Work(ctx, store, engine); errorsCh <- err }()
 	go func() { errorsCh <- httpServer.Serve(listener) }()
+	pollingDone := make(chan struct{})
+	go func() { defer close(pollingDone); errorsCh <- Poll(ctx, s, store) }()
 	monitorDone := make(chan struct{})
 	go func() {
 		defer close(monitorDone)
@@ -72,6 +74,7 @@ func Run(ctx context.Context, s Settings) error {
 	}
 	stop()
 	<-workerDone
+	<-pollingDone
 	<-monitorDone
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("servidor interrompido; inspecione operações pendentes")

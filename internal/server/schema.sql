@@ -17,3 +17,10 @@ CREATE TABLE IF NOT EXISTS git_compose_jobs (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS git_compose_one_active_repository
  ON git_compose_jobs (repository) WHERE state IN ('queued', 'running');
+-- Additive v1 -> v2 migration, under the instance lock and startup transaction.
+ALTER TABLE git_compose_jobs ADD COLUMN IF NOT EXISTS trigger text NOT NULL DEFAULT 'api'
+ CHECK (trigger IN ('api', 'poll'));
+ALTER TABLE git_compose_jobs ADD COLUMN IF NOT EXISTS inspection_version text NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS git_compose_pending_inspection
+ ON git_compose_jobs (repository) WHERE state='needs_inspection' AND inspection_version='';
+UPDATE git_compose_schema SET version=2 WHERE singleton;
