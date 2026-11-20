@@ -30,3 +30,8 @@ ALTER TABLE git_compose_jobs ADD CONSTRAINT git_compose_jobs_trigger_check
  CHECK (trigger IN ('api', 'poll', 'webhook'));
 ALTER TABLE git_compose_jobs ADD COLUMN IF NOT EXISTS request_digest text NOT NULL DEFAULT '';
 UPDATE git_compose_schema SET version=3 WHERE singleton;
+-- Additive v3 -> v4: keep request identities while compacting large results.
+ALTER TABLE git_compose_jobs ADD COLUMN IF NOT EXISTS result_compacted boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS git_compose_retention_candidates
+ ON git_compose_jobs (updated_at,id) WHERE state='completed' AND NOT result_compacted;
+UPDATE git_compose_schema SET version=4 WHERE singleton;

@@ -145,6 +145,10 @@ func webhookHandler(ctx context.Context, s Settings, store jobStore) http.Handle
 			}
 		}
 		j, err := store.EnqueueWebhook(r.Context(), webhookJob(scope, uuid, event, data))
+		if errors.Is(err, ErrCapacity) {
+			httpFailure(w, 503, "capacity_exceeded")
+			return
+		}
 		if errors.Is(err, ErrInspectionRequired) {
 			httpFailure(w, 409, "inspection_required")
 			return

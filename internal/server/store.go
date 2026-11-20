@@ -20,6 +20,7 @@ var ErrBusy = errors.New("operação ativa ou chave de idempotência incompatív
 var ErrNotFound = errors.New("operação ausente")
 var ErrInspectionRequired = errors.New("repositório aguarda inspeção explícita")
 var ErrEventConflict = errors.New("UUID de evento reutilizado com outro conteúdo")
+var ErrCapacity = errors.New("capacidade operacional excedida ou indisponível")
 
 type Job struct {
 	ID                string          `json:"id"`
@@ -35,11 +36,14 @@ type Job struct {
 	Trigger           string          `json:"trigger"`
 	InspectionVersion string          `json:"inspectionVersion,omitempty"`
 	RequestDigest     string          `json:"-"`
+	ResultCompacted   bool            `json:"resultCompacted,omitempty"`
 }
 
 type Store struct {
-	db   *sql.DB
-	lock *sql.Conn
+	db             *sql.DB
+	lock           *sql.Conn
+	capacity       CapacitySettings
+	stateDirectory string
 }
 
 // The dedicated connection owns the single-service lock until shutdown. Another
@@ -80,7 +84,7 @@ func OpenStore(ctx context.Context, url string) (*Store, error) {
 	}
 	var version int
 	if exists {
-		if tx.QueryRowContext(ctx, "SELECT version FROM git_compose_schema WHERE singleton").Scan(&version) != nil || (version < 1 || version > 3) {
+		if tx.QueryRowContext(ctx, "SELECT version FROM git_compose_schema WHERE singleton").Scan(&version) != nil || (version < 1 || version > 4) {
 			return fail()
 		}
 	}
@@ -112,14 +116,14 @@ func (s *Store) Close() {
 func (s *Store) Ping(ctx context.Context) error      { return s.db.PingContext(ctx) }
 func (s *Store) CheckLock(ctx context.Context) error { return s.lock.PingContext(ctx) }
 
-const jobColumns = "id, repository, composition, action, revision, expected, state, result, created_at, updated_at, trigger, inspection_version, request_digest"
+const jobColumns = "id, repository, composition, action, revision, expected, state, result, created_at, updated_at, trigger, inspection_version, request_digest, result_compacted"
 
 type scanner interface{ Scan(...any) error }
 
 func scanJob(row scanner) (Job, error) {
 	var j Job
 	var result []byte
-	err := row.Scan(&j.ID, &j.Repository, &j.Composition, &j.Action, &j.Revision, &j.Expected, &j.State, &result, &j.CreatedAt, &j.UpdatedAt, &j.Trigger, &j.InspectionVersion, &j.RequestDigest)
+	err := row.Scan(&j.ID, &j.Repository, &j.Composition, &j.Action, &j.Revision, &j.Expected, &j.State, &result, &j.CreatedAt, &j.UpdatedAt, &j.Trigger, &j.InspectionVersion, &j.RequestDigest, &j.ResultCompacted)
 	j.Result = result
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
@@ -135,7 +139,7 @@ func (s *Store) Get(ctx context.Context, id string) (Job, error) {
 // only through Get. Pending inspection is queried separately so old blockers
 // remain discoverable even after many explicit manual operations.
 func (s *Store) List(ctx context.Context, repository, composition string, pending bool) ([]Job, error) {
-	query := `SELECT id,repository,composition,action,revision,expected,state,NULL,created_at,updated_at,trigger,inspection_version,request_digest
+	query := `SELECT id,repository,composition,action,revision,expected,state,NULL,created_at,updated_at,trigger,inspection_version,request_digest,result_compacted
  FROM git_compose_jobs WHERE repository=$1 AND composition=$2`
 	if pending {
 		query += " AND state='needs_inspection' AND inspection_version='' ORDER BY created_at,id LIMIT 50"
@@ -196,6 +200,9 @@ func (s *Store) enqueue(ctx context.Context, j Job, trigger string) (Job, error)
 		return existing, tx.Commit()
 	}
 	if !errors.Is(err, ErrNotFound) {
+		return Job{}, err
+	}
+	if err = s.checkCapacity(ctx, tx); err != nil {
 		return Job{}, err
 	}
 	if trigger != "api" {
@@ -264,6 +271,18 @@ func (s *Store) Acknowledge(ctx context.Context, id, version string) (Job, error
 }
 
 func (s *Store) Claim(ctx context.Context) (Job, error) {
+	if s.capacity.MaxStateBytes > 0 || s.capacity.MaxResultBytes > 0 {
+		var queued bool
+		if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM git_compose_jobs WHERE state='queued')").Scan(&queued); err != nil {
+			return Job{}, err
+		}
+		if !queued {
+			return Job{}, ErrNotFound
+		}
+		if err := s.checkCapacity(ctx, s.db); err != nil {
+			return Job{}, err
+		}
+	}
 	return scanJob(s.db.QueryRowContext(ctx, `UPDATE git_compose_jobs SET state='running', updated_at=now()
  WHERE id=(SELECT id FROM git_compose_jobs WHERE state='queued' ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
  RETURNING `+jobColumns))

@@ -34,13 +34,22 @@ func validateScope(c composition.Control, scope Scope) error {
 	return nil
 }
 
-func (e Engine) Inspect(ctx context.Context, scope Scope) (Inspection, error) {
+func (e Engine) Inspect(ctx context.Context, scope Scope) (inspection Inspection, err error) {
 	ctx, cancel := context.WithTimeout(ctx, e.Settings.Timeout())
 	defer cancel()
 	run, err := workspace.Create(e.Settings.Installation.StateDirectory)
 	if err != nil {
 		return Inspection{}, err
 	}
+	owner := "inspection-" + run.ID
+	if err := os.WriteFile(filepath.Join(run.Directory, serverRunMarker), []byte(owner), 0600); err != nil {
+		return Inspection{}, fmt.Errorf("não foi possível registrar workspace de inspeção")
+	}
+	defer func() {
+		if cleanupErr := removeServerRun(e.Settings.Installation.StateDirectory, run.ID, owner); cleanupErr != nil {
+			inspection, err = Inspection{}, fmt.Errorf("não foi possível limpar workspace de inspeção")
+		}
+	}()
 	git := gitcli.New(run.Directory)
 	c, err := git.ReadControl(ctx, e.Settings.Installation.Remote(scope.Repository))
 	if err != nil {
@@ -93,6 +102,9 @@ func (e Engine) Execute(ctx context.Context, j Job) (json.RawMessage, bool) {
 	run, err := workspace.Create(e.Settings.Installation.StateDirectory)
 	if err != nil {
 		return failureResult(err), true
+	}
+	if err := os.WriteFile(filepath.Join(run.Directory, serverRunMarker), []byte(j.ID), 0600); err != nil {
+		return failureResult(fmt.Errorf("não foi possível registrar workspace do servidor")), true
 	}
 	failed := func(err error) (json.RawMessage, bool) { return operationFailure(err, run.ID), true }
 	git := gitcli.New(run.Directory)

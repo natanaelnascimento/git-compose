@@ -120,6 +120,10 @@ func Handler(ctx context.Context, s Settings, store jobStore, engine inspector) 
 			return
 		}
 		job, err := store.Enqueue(r.Context(), Job{ID: id, Repository: scope.Repository, Composition: scope.Composition, Action: action, Revision: body.Revision, Expected: body.Expected})
+		if errors.Is(err, ErrCapacity) {
+			httpFailure(w, 503, "capacity_exceeded")
+			return
+		}
 		if errors.Is(err, ErrBusy) {
 			httpFailure(w, 409, "active_operation_or_key_conflict")
 			return

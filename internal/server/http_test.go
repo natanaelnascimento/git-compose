@@ -51,6 +51,31 @@ func TestHTTPAuthenticationAndUnavailableDatabase(t *testing.T) {
 type rejectingStore struct{ unavailableStore }
 
 func (rejectingStore) Ping(context.Context) error { return nil }
+
+type capacityStore struct{ rejectingStore }
+
+func (capacityStore) Enqueue(context.Context, Job) (Job, error)        { return Job{}, ErrCapacity }
+func (capacityStore) EnqueueWebhook(context.Context, Job) (Job, error) { return Job{}, ErrCapacity }
+
+func TestHTTPCapacityFailures(t *testing.T) {
+	s := hookSettings()
+	s.Token = strings.Repeat("t", 32)
+	handler := Handler(context.Background(), s, capacityStore{}, Engine{})
+	req := httptest.NewRequest("POST", "/v1/repositories/app/compositions/hml/reconcile", strings.NewReader("{}"))
+	req.Header.Set("Authorization", "Bearer "+s.Token)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", "capacity-test-123456")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != 503 || !strings.Contains(w.Body.String(), "capacity_exceeded") {
+		t.Fatal(w.Code, w.Body)
+	}
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, hookRequest("/hooks/gitlab/app/hml", hookBody, hookUUID, "Push Hook", s.GitLabWebhooks[0].Token))
+	if w.Code != 503 || !strings.Contains(w.Body.String(), "capacity_exceeded") {
+		t.Fatal(w.Code, w.Body)
+	}
+}
 func TestHTTPRejectsUnscopedAndInvalidMutations(t *testing.T) {
 	s := Settings{Token: strings.Repeat("t", 32), Scopes: []Scope{{Repository: "app", Composition: "hml", Target: "compose/hml"}}}
 	handler := Handler(context.Background(), s, rejectingStore{}, Engine{})

@@ -68,6 +68,9 @@ D-08 resolve somente migração aditiva v1→v2; evolução geral e alta disponi
 continuam pendentes. D-09 mantém o token de operador, sem sessão web. Retenção e
 automação de capacidade de D-05 continuam abertas.
 
+Retenção e capacidade operacionais foram acrescentadas posteriormente pelo
+[ADR-0017](0017-operational-retention.md), com schema v4 e sem expirar idempotência.
+
 ## Validação
 
 Testes cobrem configuração opt-in, tratamento de falhas/cancelamento, migração com

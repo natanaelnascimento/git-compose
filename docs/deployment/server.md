@@ -3,7 +3,7 @@
 Disponível: API HTTP autenticada, fila PostgreSQL e worker sequencial para
 inspeção, reconciliação e promoção. Compartilhamento/edição de definição e resolução
 continuam na CLI. Polling central e webhooks GitLab opt-in estão disponíveis; frontend permanece futuro.
-Os [ADRs 0014](../architecture/adr/0014-optional-server.md), [0015](../architecture/adr/0015-central-polling.md) e [0016](../architecture/adr/0016-gitlab-webhooks.md) registram os contratos.
+Os [ADRs 0014](../architecture/adr/0014-optional-server.md), [0015](../architecture/adr/0015-central-polling.md), [0016](../architecture/adr/0016-gitlab-webhooks.md) e [0017](../architecture/adr/0017-operational-retention.md) registram os contratos.
 
 ## Executar sem Docker
 
@@ -83,12 +83,12 @@ resposta perdida. Reconciliações identificam a execução em `result.runId`.
 
 ## Startup, restart e indisponibilidade
 
-Schema v3 preserva os jobs, a origem e o reconhecimento de inspeção existentes e
-acrescenta origem webhook e hash do pedido para deduplicação. Faça backup antes de atualizar; não há downgrade e o binário anterior
+Schema v4 preserva os jobs, a origem e o reconhecimento de inspeção existentes e
+acrescenta `result_compacted` para distinguir resultados resumidos pela retenção. A migração preserva hashes de webhook, chaves de idempotência e reconhecimentos de inspeção. Faça backup antes de atualizar; não há downgrade e o binário anterior
 recusa esse schema. A versão do YAML permanece 1.
 
-O app obtém um advisory lock de sessão exclusivo por banco, inicializa schema v3
-ou migra v1/v2→v3 numa transação e valida acesso às composições/destinos no Git antes de abrir HTTP.
+O app obtém um advisory lock de sessão exclusivo por banco, inicializa schema v4
+ou migra v1/v2/v3→v4 numa transação e valida acesso às composições/destinos no Git antes de abrir HTTP.
 Uma segunda instância ou schema incompatível impede startup. O lock é monitorado
 a cada segundo; perda da conexão cancela o servidor e os processos Git.
 
@@ -107,8 +107,10 @@ na CLI com o acesso Git adequado. Nenhum build/deploy/script das aplicações é
 
 ## Backup e capacidade
 
-O operador deve monitorar espaço de banco, estado local e remoto Git. Não há GC:
+O operador deve monitorar espaço de banco, estado local e remoto Git. Por padrão,
 jobs, resultados (máximo 8 MiB por reconciliação), workspaces e revisões são mantidos.
+A [retenção opt-in](#retenção-e-capacidade-opt-in) compacta resultados e remove
+execuções prontas do servidor; revisões Git e identidades de pedidos permanecem.
 O limite de 8 MiB dos metadados canônicos também continua valendo. Falha de espaço
 interrompe a operação e pode exigir inspeção do remoto.
 
@@ -117,7 +119,7 @@ da versão 17, preserve catálogo/configuração e segredos em canal protegido, 
 mantenha backup independente das refs de controle, tags de revisão e objetos Git.
 Retenha relatórios/workspaces de resoluções pendentes. Ao restaurar, inicie uma única
 instância, inspecione jobs interrompidos e compare Git antes de novas escritas.
-Ainda não há automação de backup/restore ou política de retenção.
+Ainda não há automação de backup/restore. Retenção operacional é opt-in e não substitui backups.
 
 ## Polling central opt-in
 
@@ -176,7 +178,7 @@ Uma pendência fora da allowlist exige restaurar seu scope para inspeção/recon
 Reinício mantém bloqueios e jobs queued; descarta temporizadores/backoff em memória.
 Falha SQL encerra o serviço e shutdown cancela laços e worker. Jobs, relatórios e
 workspaces crescem a cada rodada mesmo sem mudança Git; monitore disco e banco,
-pois retenção/GC permanecem manuais. Webhooks não são necessários para acompanhar.
+configurando a retenção operacional quando apropriado. Coleta de revisões Git continua manual e fora do contrato automático. Webhooks não são necessários para acompanhar.
 
 ## Webhooks GitLab opt-in
 
@@ -235,3 +237,65 @@ precisa reenviar ou pedir reconciliação manual. `running` interrompido vira
 `needs_inspection` e bloqueia novos eventos de todo o alias até reconhecimento.
 Falhas de jobs webhook exigem inspeção, sem retry interno. Testes usam HTTP local,
 Git bare e PostgreSQL; configuração/entrega de GitLab real requer validação externa.
+
+## Retenção e capacidade opt-in
+
+Configure no YAML do servidor e reinicie:
+
+```yaml
+retention:
+  enabled: true
+  keepFor: 168h
+  interval: 1h
+  batchSize: 100
+capacity:
+  maxStateBytes: 10737418240  # 10 GiB de arquivos regulares no stateDirectory
+  maxResultBytes: 1073741824 # 1 GiB de JSON dos resultados no PostgreSQL
+```
+
+Os blocos são independentes: retenção ausente/false não coleta; limite zero ou
+omitido não bloqueia por capacidade. `keepFor` aceita durações Go (use `168h`, não
+`7d`), mínimo 1h; intervalo mínimo 1m, lote 1–1000. Os valores de idade, intervalo e
+lote acima são padrões; os limites de bytes são apenas exemplos para ajustar à
+instalação. O [ADR-0017](../architecture/adr/0017-operational-retention.md) fixa o contrato.
+
+A cada passagem, inclusive no startup, coleta até um lote de reconciliações
+`completed` cujo resultado está `ready` e preservado, mais antigas que `keepFor`
+pelo horário da última atualização, apenas nos scopes configurados. Remove o
+clone e report.json associados e troca o resultado SQL por um resumo, sinalizado
+por `resultCompacted: true` em GET/reentrega do job. O resumo mantém estado, IDs,
+commit/tree, horários e as evidências locais de reconciliação/remoção/publicação.
+Snapshot e etapas completos permanecem na revisão preservada no Git; use `inspect`
+na CLI para localizar a revisão indicada por `revisionId`. Exporte relatórios antes
+do prazo se precisar do arquivo original, inclusive seus caminhos locais.
+
+Não apaga linhas de jobs nem expira chaves de idempotência ou UUIDs de webhook.
+Uma reentrega antiga recebe o mesmo job resumido, sem nova publicação; payload
+incompatível continua recusado. Não coleta queued/running, conflitos, falhas mesmo
+reconhecidas, promoções explícitas ou scopes fora da configuração. Workspaces de
+CLI, órfãos e execuções legadas sem marcador de servidor são mantidos; os resultados
+SQL legados elegíveis podem ser compactados. Candidatas, publicações e checkpoints
+no Git continuam preservados. Inspeções HTTP liberam seu próprio scratch ao terminar.
+
+Ao atingir qualquer limite, pedidos novos recebem 503 `capacity_exceeded`; polling
+aguarda e o worker mantém queued sem executar. Webhook novo não é confirmado e
+exige reentrega ou cobertura por polling. Consultas, inspeção e reconhecimento
+continuam disponíveis; reentrega de chave conhecida também. A coleta continua e
+pode liberar capacidade; caso os dados retidos sejam protegidos, provisione espaço,
+revise limites e faça manutenção manual após inspecionar/arquivar o necessário.
+Não apague linhas de jobs para liberar espaço sem aceitar perda de idempotência.
+
+Os limiares medem bytes lógicos, não espaço físico: não cobrem índices/WAL SQL,
+blocos alocados, capacidade remota nem crescimento de uma operação já iniciada.
+Symlinks de aplicações não são seguidos na medição. A varredura do estado e a soma
+SQL têm custo proporcional aos dados e só ocorrem com limites configurados. Linhas
+resumidas, evidências, falhas e revisões continuam crescendo. Readiness informa
+saúde do serviço, não disponibilidade de espaço para executar novos jobs.
+
+O coletor usa contexto de 30s para a passagem; chamadas de filesystem em andamento
+terminam antes de liberar o shutdown, podendo ultrapassar esse prazo. Falha encerra
+o serviço para inspeção de
+banco/estado gerenciado, sem repetir operações Git. A limpeza pode ser retomada após
+restart se foi interrompida entre filesystem e SQL. Um diretório vazio residual é
+possível se o processo morrer na última etapa. Retenção não automatiza backup,
+restore, VACUUM FULL ou coleta de revisões Git; conserve os backups independentes.

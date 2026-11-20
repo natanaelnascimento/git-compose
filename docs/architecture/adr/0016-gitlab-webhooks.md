@@ -67,6 +67,9 @@ D-09 resolve autenticação de webhook apenas neste contrato de máquina. Sessõ
 web, acesso multiusuário, rotação sem restart, novos eventos/provedores, inbox,
 HA e retenção automática continuam pendentes. CLI e Core não dependem de webhook.
 
+Retenção e capacidade operacionais foram acrescentadas posteriormente pelo
+[ADR-0017](0017-operational-retention.md), com schema v4 e sem expirar idempotência.
+
 ## Validação
 
 HTTP/configuração: autenticação separada, escopo/projeto, eventos, limites, UUID,
