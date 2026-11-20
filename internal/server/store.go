@@ -18,18 +18,21 @@ var schema string
 
 var ErrBusy = errors.New("operação ativa ou chave de idempotência incompatível")
 var ErrNotFound = errors.New("operação ausente")
+var ErrInspectionRequired = errors.New("repositório aguarda inspeção explícita")
 
 type Job struct {
-	ID          string          `json:"id"`
-	Repository  string          `json:"repository"`
-	Composition string          `json:"composition"`
-	Action      string          `json:"action"`
-	Revision    string          `json:"revision,omitempty"`
-	Expected    string          `json:"expected,omitempty"`
-	State       string          `json:"state"`
-	Result      json.RawMessage `json:"result,omitempty"`
-	CreatedAt   time.Time       `json:"createdAt"`
-	UpdatedAt   time.Time       `json:"updatedAt"`
+	ID                string          `json:"id"`
+	Repository        string          `json:"repository"`
+	Composition       string          `json:"composition"`
+	Action            string          `json:"action"`
+	Revision          string          `json:"revision,omitempty"`
+	Expected          string          `json:"expected,omitempty"`
+	State             string          `json:"state"`
+	Result            json.RawMessage `json:"result,omitempty"`
+	CreatedAt         time.Time       `json:"createdAt"`
+	UpdatedAt         time.Time       `json:"updatedAt"`
+	Trigger           string          `json:"trigger"`
+	InspectionVersion string          `json:"inspectionVersion,omitempty"`
 }
 
 type Store struct {
@@ -75,7 +78,7 @@ func OpenStore(ctx context.Context, url string) (*Store, error) {
 	}
 	var version int
 	if exists {
-		if tx.QueryRowContext(ctx, "SELECT version FROM git_compose_schema WHERE singleton").Scan(&version) != nil || version != 1 {
+		if tx.QueryRowContext(ctx, "SELECT version FROM git_compose_schema WHERE singleton").Scan(&version) != nil || (version != 1 && version != 2) {
 			return fail()
 		}
 	}
@@ -107,14 +110,14 @@ func (s *Store) Close() {
 func (s *Store) Ping(ctx context.Context) error      { return s.db.PingContext(ctx) }
 func (s *Store) CheckLock(ctx context.Context) error { return s.lock.PingContext(ctx) }
 
-const jobColumns = "id, repository, composition, action, revision, expected, state, result, created_at, updated_at"
+const jobColumns = "id, repository, composition, action, revision, expected, state, result, created_at, updated_at, trigger, inspection_version"
 
 type scanner interface{ Scan(...any) error }
 
 func scanJob(row scanner) (Job, error) {
 	var j Job
 	var result []byte
-	err := row.Scan(&j.ID, &j.Repository, &j.Composition, &j.Action, &j.Revision, &j.Expected, &j.State, &result, &j.CreatedAt, &j.UpdatedAt)
+	err := row.Scan(&j.ID, &j.Repository, &j.Composition, &j.Action, &j.Revision, &j.Expected, &j.State, &result, &j.CreatedAt, &j.UpdatedAt, &j.Trigger, &j.InspectionVersion)
 	j.Result = result
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
@@ -126,9 +129,68 @@ func (s *Store) Get(ctx context.Context, id string) (Job, error) {
 	return scanJob(s.db.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM git_compose_jobs WHERE id=$1", id))
 }
 
+// List returns bounded summaries; large reconciliation results remain available
+// only through Get. Pending inspection is queried separately so old blockers
+// remain discoverable even after many explicit manual operations.
+func (s *Store) List(ctx context.Context, repository, composition string, pending bool) ([]Job, error) {
+	query := `SELECT id,repository,composition,action,revision,expected,state,NULL,created_at,updated_at,trigger,inspection_version
+ FROM git_compose_jobs WHERE repository=$1 AND composition=$2`
+	if pending {
+		query += " AND state='needs_inspection' AND inspection_version='' ORDER BY created_at,id LIMIT 50"
+	} else {
+		query += " ORDER BY created_at DESC,id DESC LIMIT 50"
+	}
+	rows, err := s.db.QueryContext(ctx, query, repository, composition)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	jobs := []Job{}
+	for rows.Next() {
+		j, err := scanJob(rows)
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, j)
+	}
+	return jobs, rows.Err()
+}
+
 func (s *Store) Enqueue(ctx context.Context, j Job) (Job, error) {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO git_compose_jobs (id,repository,composition,action,revision,expected,state)
- VALUES ($1,$2,$3,$4,$5,$6,'queued') ON CONFLICT (id) DO NOTHING`, j.ID, j.Repository, j.Composition, j.Action, j.Revision, j.Expected)
+	return s.enqueue(ctx, j, false)
+}
+
+func (s *Store) EnqueuePoll(ctx context.Context, j Job) (Job, error) {
+	j.Action, j.Revision, j.Expected = "reconcile", "", ""
+	return s.enqueue(ctx, j, true)
+}
+
+func (s *Store) enqueue(ctx context.Context, j Job, automatic bool) (Job, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Job{}, err
+	}
+	defer tx.Rollback()
+	// Serialize automatic admissions with API admissions and job completion. The
+	// unique index still enforces one active operation per repository alias.
+	if err = lockRepository(ctx, tx, j.Repository); err != nil {
+		return Job{}, err
+	}
+	trigger := "api"
+	if automatic {
+		trigger = "poll"
+		var blocked bool
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM git_compose_jobs
+ WHERE repository=$1 AND state='needs_inspection' AND inspection_version='')`, j.Repository).Scan(&blocked)
+		if err != nil {
+			return Job{}, err
+		}
+		if blocked {
+			return Job{}, ErrInspectionRequired
+		}
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO git_compose_jobs (id,repository,composition,action,revision,expected,state,trigger)
+ VALUES ($1,$2,$3,$4,$5,$6,'queued',$7) ON CONFLICT (id) DO NOTHING`, j.ID, j.Repository, j.Composition, j.Action, j.Revision, j.Expected, trigger)
 	if err != nil {
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) && pg.Code == "23505" {
@@ -136,11 +198,46 @@ func (s *Store) Enqueue(ctx context.Context, j Job) (Job, error) {
 		}
 		return Job{}, err
 	}
-	existing, err := s.Get(ctx, j.ID)
-	if err == nil && (existing.Repository != j.Repository || existing.Composition != j.Composition || existing.Action != j.Action || existing.Revision != j.Revision || existing.Expected != j.Expected) {
+	existing, err := scanJob(tx.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM git_compose_jobs WHERE id=$1", j.ID))
+	if err == nil && (existing.Repository != j.Repository || existing.Composition != j.Composition || existing.Action != j.Action || existing.Revision != j.Revision || existing.Expected != j.Expected || existing.Trigger != trigger) {
 		err = ErrBusy
 	}
+	if err == nil {
+		err = tx.Commit()
+	}
 	return existing, err
+}
+
+func lockRepository(ctx context.Context, tx *sql.Tx, repository string) error {
+	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(1734961818, hashtext($1))", repository)
+	return err
+}
+
+// Acknowledgement records an operator decision, never rewrites the job's result
+// or replays it. The HTTP boundary verifies the supplied control SHA against Git.
+func (s *Store) Acknowledge(ctx context.Context, id, version string) (Job, error) {
+	j, err := s.Get(ctx, id)
+	if err != nil {
+		return Job{}, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Job{}, err
+	}
+	defer tx.Rollback()
+	if err = lockRepository(ctx, tx, j.Repository); err != nil {
+		return Job{}, err
+	}
+	j, err = scanJob(tx.QueryRowContext(ctx, `UPDATE git_compose_jobs SET inspection_version=$2,updated_at=now()
+ WHERE id=$1 AND state='needs_inspection' AND (inspection_version='' OR inspection_version=$2)
+ RETURNING `+jobColumns, id, version))
+	if errors.Is(err, ErrNotFound) {
+		err = ErrBusy
+	}
+	if err == nil {
+		err = tx.Commit()
+	}
+	return j, err
 }
 
 func (s *Store) Claim(ctx context.Context) (Job, error) {
@@ -154,13 +251,24 @@ func (s *Store) Finish(ctx context.Context, j Job, result json.RawMessage, inspe
 	if inspection {
 		state = "needs_inspection"
 	}
-	updated, err := s.db.ExecContext(ctx, "UPDATE git_compose_jobs SET state=$2,result=$3,updated_at=now() WHERE id=$1 AND state='running'", j.ID, state, []byte(result))
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = lockRepository(ctx, tx, j.Repository); err != nil {
+		return err
+	}
+	updated, err := tx.ExecContext(ctx, "UPDATE git_compose_jobs SET state=$2,result=$3,updated_at=now() WHERE id=$1 AND state='running'", j.ID, state, []byte(result))
 	if err != nil {
 		return err
 	}
 	count, err := updated.RowsAffected()
 	if err == nil && count != 1 {
 		return ErrBusy
+	}
+	if err == nil {
+		err = tx.Commit()
 	}
 	return err
 }

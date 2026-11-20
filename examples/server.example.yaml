@@ -5,6 +5,12 @@ listen: 127.0.0.1:8080
 databaseEnvironment: GIT_COMPOSE_DATABASE_URL
 tokenEnvironment: GIT_COMPOSE_API_TOKEN
 timeoutSeconds: 300
+# Adesão explícita; aplica-se aos scopes abaixo. Reinicie após alterar.
+polling:
+  enabled: false
+  interval: 30s
+  maxBackoff: 5m
+  jitter: 0.2
 # O token de operador dá acesso apenas aos escopos abaixo.
 # O destino deve corresponder à definição canônica no Git.
 scopes:

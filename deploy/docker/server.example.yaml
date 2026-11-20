@@ -1,4 +1,9 @@
 schemaVersion: 1
+polling:
+  enabled: false
+  interval: 30s
+  maxBackoff: 5m
+  jitter: 0.2
 installation: /etc/git-compose/installation.yaml
 listen: 0.0.0.0:8080
 databaseEnvironment: GIT_COMPOSE_DATABASE_URL

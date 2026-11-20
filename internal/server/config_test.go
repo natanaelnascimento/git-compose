@@ -29,11 +29,27 @@ func TestSettingsSecretsScopesAndRelativePaths(t *testing.T) {
 	if err != nil || s.Listen != "127.0.0.1:8080" || s.Installation.Remote("app") != filepath.Join(dir, "remote.git") || s.TimeoutSeconds != 300 {
 		t.Fatalf("%+v %v", s, err)
 	}
+	if s.Polling != nil {
+		t.Fatal("polling enabled by default")
+	}
+	s, err = load(original + "polling:\n  enabled: true\n  jitter: 0\n")
+	if err != nil || s.Polling == nil || !s.Polling.Enabled {
+		t.Fatalf("polling config: %+v %v", s, err)
+	}
+	options, err := s.Polling.Options()
+	if err != nil || options.Interval.Seconds() != 30 || options.MaxBackoff.Seconds() != 300 || options.Jitter != 0 {
+		t.Fatalf("polling defaults: %+v %v", options, err)
+	}
 	for _, data := range []string{
 		original + "unknown: true\n", original + "---\n{}", original + "timeoutSeconds: -1\n",
 		original + "listen: localhost:8080\n", strings.Replace(original, "repository: app", "repository: absent", 1),
 		strings.Replace(original, "target: compose/hml", "target: git-compose/control", 1),
 		original + "  - repository: app\n    composition: hml\n    target: compose/other\n",
+		original + "polling:\n  enabled: true\n  interval: 0s\n",
+		original + "polling:\n  interval: invalid\n",
+		original + "polling:\n  interval: 1m\n  maxBackoff: 30s\n",
+		original + "polling:\n  jitter: .nan\n",
+		original + "polling:\n  jitter: 1\n",
 	} {
 		_, err := load(data)
 		if err == nil {

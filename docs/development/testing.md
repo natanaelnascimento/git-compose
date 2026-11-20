@@ -94,3 +94,12 @@ shutdown/restart real, filtragem de escopo,
 schema incompatível, restart sem replay de running e preservação de queued.
 Integração API/worker verifica fontes intactas, árvore composta, ausência de
 publicação no modo manual, promoção real e recusa de CAS obsoleto.
+
+Polling central: configuração opt-in, cancelamento e falha SQL, migração v1→v2
+preservando jobs, admissão concorrente API/poll, bloqueio por inspeção entre scopes
+do mesmo alias e após restart. Git bare e PostgreSQL reais verificam rodadas sem
+mudança de refs, avanço de fonte com nova árvore, promoção automática somente por
+política Git, CAS obsoleto, listagem de pendências e reconhecimento com versão atual.
+Múltiplos scopes compartilham a fila e retomam após falha na leitura inicial/retorno
+do remoto; indisponibilidade SQL encerra os laços. Backoff,
+teto/reset e jitter reutilizam os testes controlados de `internal/polling`.

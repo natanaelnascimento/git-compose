@@ -31,4 +31,4 @@ Estado em `.git-compose/`, binários em `bin/` e fixtures de runtime não são v
 
 ## Crescimento posterior
 
-API, worker e persistência PostgreSQL estão implementados no primeiro incremento do servidor. Polling central, eventos GitLab e frontend em `web/` surgem nos próximos incrementos. Servidor e runner reutilizam o Core, sem copiar a lógica da CLI. Não decidir uma árvore completa de pacotes ou schemas de banco antes desses incrementos.
+API, worker, persistência PostgreSQL e polling central opt-in estão implementados no servidor. Eventos GitLab e frontend em `web/` surgem nos próximos incrementos. Servidor e runner reutilizam o Core, sem copiar a lógica da CLI. Não decidir uma árvore completa de pacotes ou schemas de banco antes desses incrementos.

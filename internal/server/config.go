@@ -16,6 +16,7 @@ import (
 
 	"github.com/natanaelnascimento/git-compose/internal/composition"
 	"github.com/natanaelnascimento/git-compose/internal/config"
+	"github.com/natanaelnascimento/git-compose/internal/polling"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -33,9 +34,40 @@ type Settings struct {
 	TokenEnvironment    string              `yaml:"tokenEnvironment"`
 	TimeoutSeconds      int                 `yaml:"timeoutSeconds"`
 	Scopes              []Scope             `yaml:"scopes"`
+	Polling             *PollingSettings    `yaml:"polling"`
 	Installation        config.Installation `yaml:"-"`
 	DatabaseURL         string              `yaml:"-"`
 	Token               string              `yaml:"-"`
+}
+
+// Polling is opt-in and applies only to the configured scopes. Empty duration
+// strings select defaults; an explicit zero or invalid value is rejected.
+type PollingSettings struct {
+	Enabled    bool     `yaml:"enabled"`
+	Interval   string   `yaml:"interval"`
+	MaxBackoff string   `yaml:"maxBackoff"`
+	Jitter     *float64 `yaml:"jitter"`
+}
+
+func (p PollingSettings) Options() (polling.Options, error) {
+	o := polling.Options{Interval: 30 * time.Second, MaxBackoff: 5 * time.Minute, Jitter: .2}
+	var err error
+	if p.Interval != "" {
+		o.Interval, err = time.ParseDuration(p.Interval)
+		if err != nil {
+			return o, fmt.Errorf("intervalo de polling inválido")
+		}
+	}
+	if p.MaxBackoff != "" {
+		o.MaxBackoff, err = time.ParseDuration(p.MaxBackoff)
+		if err != nil {
+			return o, fmt.Errorf("backoff de polling inválido")
+		}
+	}
+	if p.Jitter != nil {
+		o.Jitter = *p.Jitter
+	}
+	return o, o.Validate()
 }
 
 func LoadSettings(path string) (Settings, error) {
@@ -63,6 +95,11 @@ func LoadSettings(path string) (Settings, error) {
 	}
 	if s.TimeoutSeconds == 0 {
 		s.TimeoutSeconds = 300
+	}
+	if s.Polling != nil {
+		if _, err := s.Polling.Options(); err != nil {
+			return s, err
+		}
 	}
 	envName := regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	if s.SchemaVersion != 1 || s.InstallationPath == "" || !envName.MatchString(s.DatabaseEnvironment) || !envName.MatchString(s.TokenEnvironment) || s.TimeoutSeconds < 1 || s.TimeoutSeconds > 3600 || len(s.Scopes) == 0 {
