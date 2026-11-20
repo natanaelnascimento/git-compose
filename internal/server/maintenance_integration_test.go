@@ -130,7 +130,7 @@ func TestRetentionV3MigrationCapacityAndWebhookRedelivery(t *testing.T) {
 	}
 	store := openTestStore(t, dsn)
 	var version int
-	if err := db.QueryRow("SELECT version FROM git_compose_schema").Scan(&version); err != nil || version != 4 {
+	if err := db.QueryRow("SELECT version FROM git_compose_schema").Scan(&version); err != nil || version != 5 {
 		t.Fatal(version, err)
 	}
 	engine, scope, _ := engineFixture(t)

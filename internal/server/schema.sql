@@ -35,3 +35,12 @@ ALTER TABLE git_compose_jobs ADD COLUMN IF NOT EXISTS result_compacted boolean N
 CREATE INDEX IF NOT EXISTS git_compose_retention_candidates
  ON git_compose_jobs (updated_at,id) WHERE state='completed' AND NOT result_compacted;
 UPDATE git_compose_schema SET version=4 WHERE singleton;
+-- v5: restored operational state requires an explicit current Git inspection.
+CREATE TABLE IF NOT EXISTS git_compose_recovery (
+ repository text NOT NULL,
+ composition text NOT NULL,
+ backup_id text NOT NULL,
+ inspection_version text NOT NULL DEFAULT '',
+ PRIMARY KEY (repository, composition)
+);
+UPDATE git_compose_schema SET version=5 WHERE singleton;

@@ -54,7 +54,7 @@ func TestPollingMigrationAdmissionAndDurableInspection(t *testing.T) {
 		t.Fatalf("migration lost job: %+v %v", j, err)
 	}
 	var version int
-	if err = db.QueryRow("SELECT version FROM git_compose_schema").Scan(&version); err != nil || version != 4 {
+	if err = db.QueryRow("SELECT version FROM git_compose_schema").Scan(&version); err != nil || version != 5 {
 		t.Fatalf("schema: %d %v", version, err)
 	}
 	poll := Job{ID: "poll-migration-123456", Repository: "app", Composition: "other"}
