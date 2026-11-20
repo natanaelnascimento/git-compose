@@ -54,7 +54,7 @@ func TestPollingMigrationAdmissionAndDurableInspection(t *testing.T) {
 		t.Fatalf("migration lost job: %+v %v", j, err)
 	}
 	var version int
-	if err = db.QueryRow("SELECT version FROM git_compose_schema").Scan(&version); err != nil || version != 2 {
+	if err = db.QueryRow("SELECT version FROM git_compose_schema").Scan(&version); err != nil || version != 3 {
 		t.Fatalf("schema: %d %v", version, err)
 	}
 	poll := Job{ID: "poll-migration-123456", Repository: "app", Composition: "other"}
@@ -98,10 +98,12 @@ func TestPollingMigrationAdmissionAndDurableInspection(t *testing.T) {
 		wg.Go(func() {
 			request := Job{ID: fmt.Sprintf("concurrent-job-%04d", i), Repository: "app", Composition: "hml", Action: "reconcile"}
 			var err error
-			if i%2 == 0 {
+			if i%3 == 0 {
 				_, err = s.Enqueue(ctx, request)
-			} else {
+			} else if i%3 == 1 {
 				_, err = s.EnqueuePoll(ctx, request)
+			} else {
+				_, err = s.EnqueueWebhook(ctx, request)
 			}
 			results <- err
 		})

@@ -21,6 +21,7 @@ type jobStore interface {
 	Get(context.Context, string) (Job, error)
 	Acknowledge(context.Context, string, string) (Job, error)
 	List(context.Context, string, string, bool) ([]Job, error)
+	EnqueueWebhook(context.Context, Job) (Job, error)
 }
 
 type inspector interface {
@@ -40,6 +41,7 @@ func httpFailure(w http.ResponseWriter, status int, code string) {
 
 func Handler(ctx context.Context, s Settings, store jobStore, engine inspector) http.Handler {
 	mux := http.NewServeMux()
+	mux.Handle("POST /hooks/gitlab/{repository}/{composition}", webhookHandler(ctx, s, store))
 	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "live"})
 	})

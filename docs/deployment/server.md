@@ -2,8 +2,8 @@
 
 Disponível: API HTTP autenticada, fila PostgreSQL e worker sequencial para
 inspeção, reconciliação e promoção. Compartilhamento/edição de definição e resolução
-continuam na CLI. Polling central opt-in está disponível; frontend e webhooks permanecem futuros.
-Os [ADRs 0014](../architecture/adr/0014-optional-server.md) e [0015](../architecture/adr/0015-central-polling.md) registram os contratos.
+continuam na CLI. Polling central e webhooks GitLab opt-in estão disponíveis; frontend permanece futuro.
+Os [ADRs 0014](../architecture/adr/0014-optional-server.md), [0015](../architecture/adr/0015-central-polling.md) e [0016](../architecture/adr/0016-gitlab-webhooks.md) registram os contratos.
 
 ## Executar sem Docker
 
@@ -83,12 +83,12 @@ resposta perdida. Reconciliações identificam a execução em `result.runId`.
 
 ## Startup, restart e indisponibilidade
 
-Schema v2 preserva os jobs existentes e acrescenta origem do pedido e reconhecimento
-de inspeção. Faça backup antes de atualizar; não há downgrade e o binário anterior
+Schema v3 preserva os jobs, a origem e o reconhecimento de inspeção existentes e
+acrescenta origem webhook e hash do pedido para deduplicação. Faça backup antes de atualizar; não há downgrade e o binário anterior
 recusa esse schema. A versão do YAML permanece 1.
 
-O app obtém um advisory lock de sessão exclusivo por banco, inicializa schema v2
-ou migra v1→v2 numa transação e valida acesso às composições/destinos no Git antes de abrir HTTP.
+O app obtém um advisory lock de sessão exclusivo por banco, inicializa schema v3
+ou migra v1/v2→v3 numa transação e valida acesso às composições/destinos no Git antes de abrir HTTP.
 Uma segunda instância ou schema incompatível impede startup. O lock é monitorado
 a cada segundo; perda da conexão cancela o servidor e os processos Git.
 
@@ -131,7 +131,8 @@ polling:
   jitter: 0.2
 ```
 
-Ausente ou `enabled: false` mantém apenas pedidos explícitos. Todos os scopes
+Ausente ou `enabled: false` desabilita o agendamento periódico; API e webhooks
+configurados continuam disponíveis. Todos os scopes
 autorizados são acompanhados; a primeira tentativa é imediata, quando a fila permite.
 Intervalo mínimo 1s, teto >= intervalo e jitter >=0 e <1. Os valores acima são padrões.
 O intervalo começa depois de concluir o job; rodadas perdidas não se acumulam.
@@ -176,3 +177,61 @@ Reinício mantém bloqueios e jobs queued; descarta temporizadores/backoff em me
 Falha SQL encerra o serviço e shutdown cancela laços e worker. Jobs, relatórios e
 workspaces crescem a cada rodada mesmo sem mudança Git; monitore disco e banco,
 pois retenção/GC permanecem manuais. Webhooks não são necessários para acompanhar.
+
+## Webhooks GitLab opt-in
+
+Configure `gitlab.url` e `gitlab.project` no catálogo conforme o
+[exemplo GitLab](../../examples/installation.gitlab.example.yaml); o remoto deve
+corresponder a esse projeto. Não é preciso token de leitura MR para receber eventos.
+Acrescente ao YAML do servidor e reinicie, ajustando alias e ID numérico do projeto:
+
+```yaml
+gitlabWebhooks:
+  - repository: financeiro
+    projectID: 42
+    tokenEnvironment: GIT_COMPOSE_FINANCEIRO_WEBHOOK_TOKEN
+```
+
+Forneça um segredo aleatório próprio de pelo menos 32 caracteres pela variável
+indicada. Cada projeto exige segredo distinto, diferente dos tokens de operador/MR.
+Ausência de `gitlabWebhooks` mantém as rotas desabilitadas (404). Não há cadastro
+automático de webhooks no provedor nem rotação sem restart.
+
+No GitLab, crie um webhook de projeto para **cada scope** desejado, apontando para
+`https://compose.example.com/hooks/gitlab/financeiro/hml-01-financeiro`. Configure
+o segredo no campo **Secret token**, ative **Push events** de branches e **Merge
+request events**, mantendo verificação TLS. O proxy deve encaminhar os headers
+`X-Gitlab-Token`, `X-Gitlab-Event` e `X-Gitlab-Event-UUID`. Restrinja exposição e
+tráfego no proxy; o bearer de operador não é usado nesta rota. Em Docker, acrescente
+a variável de segredo ao ambiente do app; `.env` sozinho não a injeta no container.
+
+O servidor confere ID numérico, caminho e URL web do projeto contra o catálogo e
+exige UUID do evento, JSON até 1 MiB e header/tipo compatíveis. Campos de SHAs,
+commits e URLs de clone não são usados para executar. Eventos geram apenas
+`reconcile` no scope da rota: worker relê Git e usa a política de promoção canônica.
+MR recebido não comprova integração nem remove fontes. A resolução permanece na CLI.
+
+| Resposta | Significado e ação |
+| --- | --- |
+| 202, ID e estado | Job registrado ou reentrega já conhecida; não confirma publicação. Consulte pela API de operador |
+| 200 `ignored_managed_ref` | Push de controle ou destino autorizado ignorado para evitar realimentação |
+| 401 / 403 | Segredo inválido, projeto divergente ou Origin; corrija configuração |
+| 400 / 413 / 415 | UUID/evento/JSON inválido, corpo grande ou tipo incorreto; tags e outros eventos não são suportados |
+| 409 `event_uuid_conflict` | UUID já registrado com conteúdo diferente; inspecione o emissor |
+| 409 `inspection_required` | Novo evento bloqueado por pendência do alias; inspecione e reconheça pela API de operador |
+| 503 `repository_busy`, Retry-After 5 | Alias com job ativo; evento não foi registrado, reenvie depois |
+| 503 `database_unavailable` | Recebimento não confirmado; verifique SQL e reenvie o mesmo UUID/corpo |
+
+UUID idêntico com o mesmo corpo retorna o mesmo job, inclusive após restart ou
+`needs_inspection`, sem reexecução. Um novo UUID fora de ordem lê o estado atual e
+reutiliza revisão/publicação se não houve mudança. Armazenam-se apenas ID derivado,
+hash do pedido e `trigger: webhook`, sem payload cru/segredo. O segredo de webhook
+não permite consultar relatórios ou reconhecer inspeções.
+
+Não há inbox/fan-out durável para eventos recusados por ocupação. Configure polling
+para cobrir eventos perdidos e alterações ocorridas durante jobs ativos; não suponha
+que o GitLab reenvia automaticamente respostas 503. Sem polling, o operador/emissor
+precisa reenviar ou pedir reconciliação manual. `running` interrompido vira
+`needs_inspection` e bloqueia novos eventos de todo o alias até reconhecimento.
+Falhas de jobs webhook exigem inspeção, sem retry interno. Testes usam HTTP local,
+Git bare e PostgreSQL; configuração/entrega de GitLab real requer validação externa.

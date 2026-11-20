@@ -1,6 +1,6 @@
 # Documentação do Git Compose
 
-Documentação do produto e de sua evolução incremental. CLI local, compartilhamento, revisões, retomada, promoção manual e reconciliação finita/contínua local estão implementados. Promoção automática, remoção de fontes integradas opt-in e diagnóstico MR opcional de GitLab estão disponíveis na reconciliação. API autenticada, fila PostgreSQL e worker estão disponíveis no primeiro incremento de servidor. Polling central opt-in usa a mesma fila e exige reconhecimento de operações incertas. Eventos e interface continuam planejados. Comece pelo [README](../README.md), pelo [contrato local](deployment/local.md) e pelo [guia de colaboração](deployment/collaboration.md).
+Documentação do produto e de sua evolução incremental. CLI local, compartilhamento, revisões, retomada, promoção manual e reconciliação finita/contínua local estão implementados. Promoção automática, remoção de fontes integradas opt-in e diagnóstico MR opcional de GitLab estão disponíveis na reconciliação. API autenticada, fila PostgreSQL e worker estão disponíveis no primeiro incremento de servidor. Polling central opt-in usa a mesma fila e exige reconhecimento de operações incertas. Webhooks GitLab opcionais antecipam reconciliação com autenticação e deduplicação; interface continua planejada. Comece pelo [README](../README.md), pelo [contrato local](deployment/local.md) e pelo [guia de colaboração](deployment/collaboration.md).
 
 ## Produto
 

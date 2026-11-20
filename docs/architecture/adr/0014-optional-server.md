@@ -72,7 +72,8 @@ de decidir novas operações. Não há SLA, alta disponibilidade ou coleta autom
 ## Fora deste incremento
 
 Evolução posterior: o [ADR-0015](0015-central-polling.md) implementa polling central,
-reconhecimento de inspeção e migração SQL v1→v2. Os limites abaixo descrevem o
+reconhecimento de inspeção e migração SQL v1→v2. O [ADR-0016](0016-gitlab-webhooks.md)
+implementa webhooks GitLab e schema v3. Os limites abaixo descrevem o
 incremento original.
 
 Polling central, backoff de jobs, webhooks GitLab, criação/edição de definições por

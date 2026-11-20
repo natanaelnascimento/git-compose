@@ -24,3 +24,9 @@ ALTER TABLE git_compose_jobs ADD COLUMN IF NOT EXISTS inspection_version text NO
 CREATE INDEX IF NOT EXISTS git_compose_pending_inspection
  ON git_compose_jobs (repository) WHERE state='needs_inspection' AND inspection_version='';
 UPDATE git_compose_schema SET version=2 WHERE singleton;
+-- Additive v2 -> v3 migration; only the trigger constraint is replaced.
+ALTER TABLE git_compose_jobs DROP CONSTRAINT IF EXISTS git_compose_jobs_trigger_check;
+ALTER TABLE git_compose_jobs ADD CONSTRAINT git_compose_jobs_trigger_check
+ CHECK (trigger IN ('api', 'poll', 'webhook'));
+ALTER TABLE git_compose_jobs ADD COLUMN IF NOT EXISTS request_digest text NOT NULL DEFAULT '';
+UPDATE git_compose_schema SET version=3 WHERE singleton;

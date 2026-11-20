@@ -35,6 +35,7 @@ type Settings struct {
 	TimeoutSeconds      int                 `yaml:"timeoutSeconds"`
 	Scopes              []Scope             `yaml:"scopes"`
 	Polling             *PollingSettings    `yaml:"polling"`
+	GitLabWebhooks      []GitLabWebhook     `yaml:"gitlabWebhooks"`
 	Installation        config.Installation `yaml:"-"`
 	DatabaseURL         string              `yaml:"-"`
 	Token               string              `yaml:"-"`
@@ -128,6 +129,9 @@ func LoadSettings(path string) (Settings, error) {
 	s.DatabaseURL, s.Token = os.Getenv(s.DatabaseEnvironment), os.Getenv(s.TokenEnvironment)
 	if s.DatabaseURL == "" || len(s.Token) < 32 || strings.ContainsAny(s.Token, " \r\n\t") {
 		return s, fmt.Errorf("forneça URL PostgreSQL e token de pelo menos 32 caracteres pelas variáveis configuradas")
+	}
+	if err = s.loadWebhooks(); err != nil {
+		return s, err
 	}
 	return s, nil
 }

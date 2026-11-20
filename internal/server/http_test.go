@@ -12,9 +12,10 @@ import (
 
 type unavailableStore struct{}
 
-func (unavailableStore) Ping(context.Context) error                { return fmt.Errorf("private-database-password") }
-func (unavailableStore) Enqueue(context.Context, Job) (Job, error) { panic("must not enqueue") }
-func (unavailableStore) Get(context.Context, string) (Job, error)  { panic("must not read") }
+func (unavailableStore) Ping(context.Context) error                       { return fmt.Errorf("private-database-password") }
+func (unavailableStore) Enqueue(context.Context, Job) (Job, error)        { panic("must not enqueue") }
+func (unavailableStore) EnqueueWebhook(context.Context, Job) (Job, error) { panic("must not enqueue") }
+func (unavailableStore) Get(context.Context, string) (Job, error)         { panic("must not read") }
 func (unavailableStore) Acknowledge(context.Context, string, string) (Job, error) {
 	panic("must not acknowledge")
 }
