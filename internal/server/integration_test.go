@@ -184,92 +184,117 @@ func engineFixture(t *testing.T) (Engine, Scope, string) {
 }
 
 func TestHTTPWorkerUsesRealGitAndSurvivesDuplicateRequests(t *testing.T) {
-	dsn := database(t)
-	store := openTestStore(t, dsn)
-	defer store.Close()
-	engine, scope, remote := engineFixture(t)
-	before := testGit(t, remote, "rev-parse", "refs/heads/feature/one")
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	handler := Handler(ctx, engine.Settings, store, engine)
-	post := func(id, action, body string) Job {
-		t.Helper()
-		req := httptest.NewRequest("POST", "/v1/repositories/app/compositions/hml/"+action, strings.NewReader(body))
-		req.Header.Set("Authorization", "Bearer "+engine.Settings.Token)
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Idempotency-Key", id)
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		if rec.Code != 202 {
-			t.Fatalf("POST: %d %s", rec.Code, rec.Body)
-		}
-		var j Job
-		if err := json.Unmarshal(rec.Body.Bytes(), &j); err != nil {
-			t.Fatal(err)
-		}
-		return j
-	}
-	j := post("reconcile-1234567890", "reconcile", "{}")
-	duplicate := post(j.ID, "reconcile", "{}")
-	if j.ID != duplicate.ID {
-		t.Fatal("duplicate request created another operation")
-	}
-	done := make(chan error, 1)
-	go func() { done <- Work(ctx, store, engine) }()
-	wait := func(id string) Job {
-		t.Helper()
-		deadline := time.Now().Add(20 * time.Second)
-		for time.Now().Before(deadline) {
-			job, err := store.Get(ctx, id)
+	for _, mode := range []string{"machine", "browser"} {
+		t.Run(mode, func(t *testing.T) {
+			dsn := database(t)
+			store := openTestStore(t, dsn)
+			defer store.Close()
+			engine, scope, remote := engineFixture(t)
+			before := testGit(t, remote, "rev-parse", "refs/heads/feature/one")
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if mode == "browser" {
+				engine.Settings.Web = browserSettings().Web
+			}
+			handler := Handler(ctx, engine.Settings, store, engine)
+			var cookie *http.Cookie
+			var csrf string
+			if mode == "browser" {
+				cookie, csrf = browserLogin(t, handler, engine.Settings)
+				if w := browserRequest(t, handler, "GET", "/", "", "", "", nil); w.Code != 200 {
+					t.Fatal("embedded frontend unavailable", w.Code)
+				}
+			}
+			post := func(id, action, body string) Job {
+				t.Helper()
+				path := "/v1/repositories/app/compositions/hml/" + action
+				if mode == "browser" {
+					path = "https://compose.example.com/web/api" + path
+				}
+				req := httptest.NewRequest("POST", path, strings.NewReader(body))
+				if mode == "browser" {
+					req.AddCookie(cookie)
+					req.Header.Set("Origin", engine.Settings.Web.PublicOrigin)
+					req.Header.Set("X-CSRF-Token", csrf)
+				} else {
+					req.Header.Set("Authorization", "Bearer "+engine.Settings.Token)
+				}
+				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("Idempotency-Key", id)
+				rec := httptest.NewRecorder()
+				handler.ServeHTTP(rec, req)
+				if rec.Code != 202 {
+					t.Fatalf("POST: %d %s", rec.Code, rec.Body)
+				}
+				var j Job
+				if err := json.Unmarshal(rec.Body.Bytes(), &j); err != nil {
+					t.Fatal(err)
+				}
+				return j
+			}
+			j := post("reconcile-1234567890", "reconcile", "{}")
+			duplicate := post(j.ID, "reconcile", "{}")
+			if j.ID != duplicate.ID {
+				t.Fatal("duplicate request created another operation")
+			}
+			done := make(chan error, 1)
+			go func() { done <- Work(ctx, store, engine) }()
+			wait := func(id string) Job {
+				t.Helper()
+				deadline := time.Now().Add(20 * time.Second)
+				for time.Now().Before(deadline) {
+					job, err := store.Get(ctx, id)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if job.State == "completed" || job.State == "needs_inspection" {
+						return job
+					}
+					time.Sleep(20 * time.Millisecond)
+				}
+				t.Fatal("job did not complete")
+				return Job{}
+			}
+			prepared := wait(j.ID)
+			if prepared.State != "completed" {
+				t.Fatalf("reconcile: %+v", prepared)
+			}
+			var report composition.Report
+			if err := json.Unmarshal(prepared.Result, &report); err != nil || !report.Preserved || report.State != "ready" || report.Workspace != "" {
+				t.Fatalf("report: %+v %v", report, err)
+			}
+			if testGit(t, remote, "for-each-ref", "--format=%(refname)", "refs/heads/compose/hml") != "" {
+				t.Fatal("manual reconcile published")
+			}
+			inspected, err := engine.Inspect(ctx, scope)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if job.State == "completed" || job.State == "needs_inspection" {
-				return job
+			body := fmt.Sprintf(`{"revision":%q,"expected":%q}`, report.RevisionID, inspected.Version)
+			promotion := post("promote-123456789012", "promote", body)
+			published := wait(promotion.ID)
+			if published.State != "completed" {
+				t.Fatalf("promote: %+v", published)
 			}
-			time.Sleep(20 * time.Millisecond)
-		}
-		t.Fatal("job did not complete")
-		return Job{}
-	}
-	prepared := wait(j.ID)
-	if prepared.State != "completed" {
-		t.Fatalf("reconcile: %+v", prepared)
-	}
-	var report composition.Report
-	if err := json.Unmarshal(prepared.Result, &report); err != nil || !report.Preserved || report.State != "ready" || report.Workspace != "" {
-		t.Fatalf("report: %+v %v", report, err)
-	}
-	if testGit(t, remote, "for-each-ref", "--format=%(refname)", "refs/heads/compose/hml") != "" {
-		t.Fatal("manual reconcile published")
-	}
-	inspected, err := engine.Inspect(ctx, scope)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := fmt.Sprintf(`{"revision":%q,"expected":%q}`, report.RevisionID, inspected.Version)
-	promotion := post("promote-123456789012", "promote", body)
-	published := wait(promotion.ID)
-	if published.State != "completed" {
-		t.Fatalf("promote: %+v", published)
-	}
-	if testGit(t, remote, "rev-parse", "refs/heads/compose/hml") != report.ResultCommit || testGit(t, remote, "rev-parse", "refs/heads/feature/one") != before {
-		t.Fatal("publication/source invariant violated")
-	}
-	if testGit(t, remote, "show", report.ResultCommit+":one") != "one" {
-		t.Fatal("composed tree missing source")
-	}
-	stale := post("stale-promote-123456", "promote", body)
-	if result := wait(stale.ID); result.State != "needs_inspection" || !strings.Contains(string(result.Result), "concurrent_update") {
-		t.Fatalf("stale promotion: %+v", result)
-	}
-	retry := post(promotion.ID, "promote", body)
-	if retry.State != "completed" {
-		t.Fatal("completed promotion requeued")
-	}
-	cancel()
-	if err := <-done; err != nil {
-		t.Fatal(err)
+			if testGit(t, remote, "rev-parse", "refs/heads/compose/hml") != report.ResultCommit || testGit(t, remote, "rev-parse", "refs/heads/feature/one") != before {
+				t.Fatal("publication/source invariant violated")
+			}
+			if testGit(t, remote, "show", report.ResultCommit+":one") != "one" {
+				t.Fatal("composed tree missing source")
+			}
+			stale := post("stale-promote-123456", "promote", body)
+			if result := wait(stale.ID); result.State != "needs_inspection" || !strings.Contains(string(result.Result), "concurrent_update") {
+				t.Fatalf("stale promotion: %+v", result)
+			}
+			retry := post(promotion.ID, "promote", body)
+			if retry.State != "completed" {
+				t.Fatal("completed promotion requeued")
+			}
+			cancel()
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 

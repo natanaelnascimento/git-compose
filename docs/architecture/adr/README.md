@@ -1,6 +1,6 @@
 # Decisões arquiteturais
 
-Um ADR **aceito** registra uma direção estabelecida, não comprova por si só uma funcionalidade pronta. Os ADRs 0006–0018 registram os escopos local, compartilhado, de reconciliação finita/contínua e de promoção automática e do servidor inicial implementados. Detalhes ainda não fechados aparecem nas consequências e no [registro de pendências](../pending-decisions.md). Propostas não devem ser promovidas a decisões apenas porque um exemplo as utiliza.
+Um ADR **aceito** registra uma direção estabelecida, não comprova por si só uma funcionalidade pronta. Os ADRs 0006–0019 registram os escopos local, compartilhado, de reconciliação finita/contínua, de promoção automática, do servidor e da primeira bancada web implementados. Detalhes ainda não fechados aparecem nas consequências e no [registro de pendências](../pending-decisions.md). Propostas não devem ser promovidas a decisões apenas porque um exemplo as utiliza.
 
 | ADR | Decisão | Status |
 | --- | --- | --- |
@@ -22,5 +22,6 @@ Um ADR **aceito** registra uma direção estabelecida, não comprova por si só 
 | [0016](0016-gitlab-webhooks.md) | Webhooks GitLab autenticados, deduplicados e limitados a avisos pela fila existente | Aceito e implementado no terceiro incremento da etapa 4 |
 | [0017](0017-operational-retention.md) | Retenção opt-in de resultados/workspaces prontos, idempotência permanente e limites operacionais | Aceito e implementado no quarto incremento da etapa 4 |
 | [0018](0018-operational-backup-restore.md) | Backup offline, bundles verificáveis e restauração com bloqueio durável até inspeção do Git atual | Aceito e implementado no quinto incremento da etapa 4 |
+| [0019](0019-operator-web-interface.md) | Bancada React, sessão de operador, origem/CSRF e inspeção/promoção pela mesma fila | Aceito e implementado no primeiro incremento da etapa 5 |
 
 Data de registro: 2026-11-04. Para uma nova decisão, documentar contexto, alternativas relevantes, decisão, consequências e critérios que permitam revisá-la. Se uma decisão for substituída, manter o ADR anterior e apontar seu sucessor.

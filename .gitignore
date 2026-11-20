@@ -17,6 +17,8 @@
 /coverage/
 coverage.out
 node_modules/
+/web/test-results/
+/web/playwright-report/
 *.log
 .DS_Store
 __pycache__/

@@ -55,7 +55,7 @@ go build -o bin/git-compose ./cmd/git-compose
 
 Os testes Git cobrem ordem/pais/árvores, fast-forward e ancestral, reconstrução com fontes removidas/atualizadas e base atualizada, conflito com nomes especiais, histórico não relacionado, ausência vs falha de acesso, SHA-1/SHA-256, workspaces concorrentes, scripts bloqueados, corrida entre consulta/fetch e cancelamento de processos filhos. A CLI cobre códigos de saída, dois repositórios no catálogo, relatórios e retenção; a verificação de processo filho usa `/proc` e roda apenas em Linux.
 
-A etapa 1 foi validada em Linux com Go 1.26.10/Git 2.52.0; a etapa 2 foi validada em macOS arm64 com Go 1.27.3/Git 2.50.1. No macOS, quando o temporário padrão atravessar `/var` ou outro symlink, prefixe os comandos de teste com `TMPDIR=/private/tmp`, respeitando a recusa de symlinks dos workspaces. A asserção de encerramento de processo via `/proc` continua exclusiva de Linux; Windows é recusado. Transporte SSH/HTTP(S) e helpers de credenciais não foram testados contra serviços reais. Frontend poderá avaliar Vitest/Testing Library e Playwright quando houver interface; nenhuma ferramenta web está instalada.
+A etapa 1 foi validada em Linux com Go 1.26.10/Git 2.52.0; a etapa 2 foi validada em macOS arm64 com Go 1.27.3/Git 2.50.1. No macOS, quando o temporário padrão atravessar `/var` ou outro symlink, prefixe os comandos de teste com `TMPDIR=/private/tmp`, respeitando a recusa de symlinks dos workspaces. A asserção de encerramento de processo via `/proc` continua exclusiva de Linux; Windows é recusado. Transporte SSH/HTTP(S) e helpers de credenciais não foram testados contra serviços reais. A bancada web usa Playwright/Chromium e axe conforme o [ADR-0019](../architecture/adr/0019-operator-web-interface.md); execução descrita abaixo.
 
 A suíte compartilhada valida CAS de dois clientes, corrida da definição durante push, propriedade de destino, recusa de non-fast-forward protegido, exigência de atomicidade, resposta perdida sem push repetido, retenção após exclusão de fontes/GC e limpeza local, tags adulteradas, resolução com pais exatos e bloqueio por fonte/definição alterada. Confere árvores, pais, refs e a separação entre preservar e publicar. Resultados idênticos não avançam metadados de publicação.
 
@@ -132,3 +132,42 @@ Bundles SHA-1/SHA-256 preservam árvores e checkpoints mesmo sem remoto original
 Testes locais conferem checksum, corrupção, cancelamento, symlinks sem travessia,
 recusa de sobreposição/sobrescrita e marcador de restauração incompleta.
 Não validam PITR, falha física durante fsync, armazenamento externo nem GitLab real.
+
+## Bancada web
+
+O [ADR-0019](../architecture/adr/0019-operator-web-interface.md) acrescenta testes
+Go de sessão, origem/Host/CSRF, payload, cookies, expiração/logout/restart,
+isolamento da API bearer, allowlist e encaminhamento do ID/revisão/SHA à fila.
+Não há mudança no Core ou schema SQL. Testes PostgreSQL continuam opt-in como acima.
+
+Com Node 24, execute sequencialmente em `web/`:
+
+```sh
+npm ci
+npm run format:check
+npm run build
+npx playwright install chromium
+npm test
+```
+
+Chromium instalado pode ser selecionado por `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
+Playwright inicia preview local e controla a API; cobre login, inspeção/promoção,
+conflito, definição antiga, fonte ausente, vazio, offline, concorrência, resposta
+perdida sem POST repetido, sessão expirada, troca de escopo, teclado, axe e largura
+móvel sem overflow. Screenshots ficam em `web/test-results/`, sem versionamento.
+Esses testes não comprovam integração SQL/Git ou contratos de GitLab real; estes
+seguem na suíte Go e na [validação externa](../deployment/provider-validation.md).
+Validação assistiva com usuários e Docker real são verificações separadas.
+
+Neste incremento, a suíte com race rodou em Linux/Go 1.26.11/Git 2.52.0 com
+PostgreSQL 17.7 descartável, incluindo o fluxo máquina/navegador da fila ao Git.
+Playwright usou Node 24.22.1 e Chromium 155; os oito testes passaram. Um smoke
+adicional no navegador com binário Go, PostgreSQL e Git bare reais verificou
+login, CSP, preparação, promoção, árvore publicada e fonte intacta. O build Docker
+local passou com a CA do proxy montada como segredo apenas durante a validação;
+o Dockerfile do produto não incorpora certificados desse ambiente. GitLab real
+e avaliação assistiva com usuários continuam sem validação.
+
+Recompile `web/static/` antes dos testes/build Go e inclua os assets versionados.
+Não execute build web e compilação Go em paralelo. O embed tem testes de HTML,
+CSP, headers e recusa de diretórios/fontes; binários Go podem ser compilados sem Node.

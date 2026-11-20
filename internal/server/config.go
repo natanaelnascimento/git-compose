@@ -38,6 +38,7 @@ type Settings struct {
 	GitLabWebhooks      []GitLabWebhook     `yaml:"gitlabWebhooks"`
 	Retention           *RetentionSettings  `yaml:"retention"`
 	Capacity            CapacitySettings    `yaml:"capacity"`
+	Web                 *WebSettings        `yaml:"web"`
 	Installation        config.Installation `yaml:"-"`
 	DatabaseURL         string              `yaml:"-"`
 	Token               string              `yaml:"-"`
@@ -136,6 +137,9 @@ func LoadSettings(path string) (Settings, error) {
 		return s, fmt.Errorf("forneça URL PostgreSQL e token de pelo menos 32 caracteres pelas variáveis configuradas")
 	}
 	if err = s.loadWebhooks(); err != nil {
+		return s, err
+	}
+	if err = s.loadWeb(); err != nil {
 		return s, err
 	}
 	return s, nil

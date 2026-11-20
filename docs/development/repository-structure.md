@@ -13,6 +13,7 @@ internal/config/               Leitura e validação do YAML v1 e dos remotos
 internal/report/               Saída legível, JSON e gravação sem sobrescrita
 internal/workspace/            Estado gerenciado, IDs e limpeza limitada por execução
 internal/polling/              Agendamento sequencial, espera cancelável e backoff/jitter
+web/                          React/TypeScript/Vite, testes Playwright e assets incorporados no Go
 ```
 
 Testes ficam próximos aos pacotes. Integração em `internal/gitcli/client_test.go` cria remotos bare e clones temporários; a coordenação e recuperação são cobertas em `internal/gitcli/coordination_test.go`; a CLI tem testes de contrato em `cmd/git-compose/*_test.go`.
@@ -27,8 +28,8 @@ O Core não importa `gitcli`, YAML ou bibliotecas de UI/banco; define portas peq
 - `deploy/docker/`: Docker Compose executável e configurações de servidor/instalação.
 - `tests/README.md`: entrada para a estratégia de testes.
 
-Estado em `.git-compose/`, binários em `bin/` e fixtures de runtime não são versionados. `go.mod`/`go.sum` registram as dependências reais; Dockerfile constrói os binários reais; não há `package.json` ou pipeline fictício.
+Estado em `.git-compose/`, binários em `bin/` e fixtures de runtime não são versionados. `go.mod`/`go.sum` registram as dependências reais; Dockerfile constrói os binários reais; `web/package.json` e o lockfile registram dependências reais do frontend; não há pipeline fictício.
 
 ## Crescimento posterior
 
-API, worker, persistência PostgreSQL, polling central e webhooks GitLab opt-in estão implementados no servidor. Frontend em `web/` surge em incremento próprio. Servidor e runner reutilizam o Core, sem copiar a lógica da CLI. Não decidir uma árvore completa de pacotes ou schemas de banco antes desses incrementos.
+API, worker, persistência PostgreSQL, polling central e webhooks GitLab opt-in estão implementados no servidor. A bancada em `web/` implementa inspeção/promoção conforme ADR-0019; edição, resolução e modo web local seguem futuros. Servidor e runner reutilizam o Core, sem copiar a lógica da CLI. Não decidir uma árvore completa de pacotes ou schemas de banco antes desses incrementos.
