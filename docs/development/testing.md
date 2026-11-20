@@ -103,3 +103,15 @@ política Git, CAS obsoleto, listagem de pendências e reconhecimento com versã
 Múltiplos scopes compartilham a fila e retomam após falha na leitura inicial/retorno
 do remoto; indisponibilidade SQL encerra os laços. Backoff,
 teto/reset e jitter reutilizam os testes controlados de `internal/polling`.
+
+Webhooks GitLab: configuração opt-in, segredo separado do operador, projeto/escopo,
+UUID/header/tipo, JSON e limite de 1 MiB, recusa de Origin e prevenção de ciclos por
+push gerenciado. PostgreSQL 17 cobre migração v2→v3 com reconhecimento preservado,
+reentregas concorrentes, UUID com corpo divergente, exclusão API/poll/webhook,
+restart sem replay e bloqueio de novos eventos entre scopes do alias. Git bare com
+worker cobre eventos atrasados com SHAs não confiáveis, avanço de fonte, árvore
+atual, reentrega sem nova escrita, MR fora de ordem sem duplicar revisão/publicação,
+modo manual/automático canônico e fontes/checkout intactos. Não valida entrega,
+headers, políticas de retry ou ACL de GitLab real; o operador deve verificar esse
+contrato antes da exposição. Eventos recusados por ocupação precisam de reentrega
+ou cobertura por polling.

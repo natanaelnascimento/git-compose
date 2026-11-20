@@ -5,7 +5,7 @@
 ```text
 cmd/git-compose/               Entrada da CLI, flags e composição de dependências
 cmd/git-compose-server/        Entrada do servidor opcional
-internal/server/               API net/http, adaptador SQL/pgx, fila e worker
+internal/server/               API/webhooks net/http, adaptador SQL/pgx, fila, polling e worker
 internal/composition/          Domínio, snapshot, revisão, resolução e promoção manual/automática opt-in
 internal/gitcli/               Processos Git, merges isolados, controle e push atômico/CAS
 internal/gitlab/               Leitura opcional de metadados MR, sem escrita ou política de remoção
@@ -31,4 +31,4 @@ Estado em `.git-compose/`, binários em `bin/` e fixtures de runtime não são v
 
 ## Crescimento posterior
 
-API, worker, persistência PostgreSQL e polling central opt-in estão implementados no servidor. Eventos GitLab e frontend em `web/` surgem nos próximos incrementos. Servidor e runner reutilizam o Core, sem copiar a lógica da CLI. Não decidir uma árvore completa de pacotes ou schemas de banco antes desses incrementos.
+API, worker, persistência PostgreSQL, polling central e webhooks GitLab opt-in estão implementados no servidor. Frontend em `web/` surge em incremento próprio. Servidor e runner reutilizam o Core, sem copiar a lógica da CLI. Não decidir uma árvore completa de pacotes ou schemas de banco antes desses incrementos.

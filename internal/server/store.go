@@ -19,6 +19,7 @@ var schema string
 var ErrBusy = errors.New("operação ativa ou chave de idempotência incompatível")
 var ErrNotFound = errors.New("operação ausente")
 var ErrInspectionRequired = errors.New("repositório aguarda inspeção explícita")
+var ErrEventConflict = errors.New("UUID de evento reutilizado com outro conteúdo")
 
 type Job struct {
 	ID                string          `json:"id"`
@@ -33,6 +34,7 @@ type Job struct {
 	UpdatedAt         time.Time       `json:"updatedAt"`
 	Trigger           string          `json:"trigger"`
 	InspectionVersion string          `json:"inspectionVersion,omitempty"`
+	RequestDigest     string          `json:"-"`
 }
 
 type Store struct {
@@ -78,7 +80,7 @@ func OpenStore(ctx context.Context, url string) (*Store, error) {
 	}
 	var version int
 	if exists {
-		if tx.QueryRowContext(ctx, "SELECT version FROM git_compose_schema WHERE singleton").Scan(&version) != nil || (version != 1 && version != 2) {
+		if tx.QueryRowContext(ctx, "SELECT version FROM git_compose_schema WHERE singleton").Scan(&version) != nil || (version < 1 || version > 3) {
 			return fail()
 		}
 	}
@@ -110,14 +112,14 @@ func (s *Store) Close() {
 func (s *Store) Ping(ctx context.Context) error      { return s.db.PingContext(ctx) }
 func (s *Store) CheckLock(ctx context.Context) error { return s.lock.PingContext(ctx) }
 
-const jobColumns = "id, repository, composition, action, revision, expected, state, result, created_at, updated_at, trigger, inspection_version"
+const jobColumns = "id, repository, composition, action, revision, expected, state, result, created_at, updated_at, trigger, inspection_version, request_digest"
 
 type scanner interface{ Scan(...any) error }
 
 func scanJob(row scanner) (Job, error) {
 	var j Job
 	var result []byte
-	err := row.Scan(&j.ID, &j.Repository, &j.Composition, &j.Action, &j.Revision, &j.Expected, &j.State, &result, &j.CreatedAt, &j.UpdatedAt, &j.Trigger, &j.InspectionVersion)
+	err := row.Scan(&j.ID, &j.Repository, &j.Composition, &j.Action, &j.Revision, &j.Expected, &j.State, &result, &j.CreatedAt, &j.UpdatedAt, &j.Trigger, &j.InspectionVersion, &j.RequestDigest)
 	j.Result = result
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
@@ -133,7 +135,7 @@ func (s *Store) Get(ctx context.Context, id string) (Job, error) {
 // only through Get. Pending inspection is queried separately so old blockers
 // remain discoverable even after many explicit manual operations.
 func (s *Store) List(ctx context.Context, repository, composition string, pending bool) ([]Job, error) {
-	query := `SELECT id,repository,composition,action,revision,expected,state,NULL,created_at,updated_at,trigger,inspection_version
+	query := `SELECT id,repository,composition,action,revision,expected,state,NULL,created_at,updated_at,trigger,inspection_version,request_digest
  FROM git_compose_jobs WHERE repository=$1 AND composition=$2`
 	if pending {
 		query += " AND state='needs_inspection' AND inspection_version='' ORDER BY created_at,id LIMIT 50"
@@ -157,15 +159,20 @@ func (s *Store) List(ctx context.Context, repository, composition string, pendin
 }
 
 func (s *Store) Enqueue(ctx context.Context, j Job) (Job, error) {
-	return s.enqueue(ctx, j, false)
+	return s.enqueue(ctx, j, "api")
 }
 
 func (s *Store) EnqueuePoll(ctx context.Context, j Job) (Job, error) {
 	j.Action, j.Revision, j.Expected = "reconcile", "", ""
-	return s.enqueue(ctx, j, true)
+	return s.enqueue(ctx, j, "poll")
 }
 
-func (s *Store) enqueue(ctx context.Context, j Job, automatic bool) (Job, error) {
+func (s *Store) EnqueueWebhook(ctx context.Context, j Job) (Job, error) {
+	j.Action, j.Revision, j.Expected = "reconcile", "", ""
+	return s.enqueue(ctx, j, "webhook")
+}
+
+func (s *Store) enqueue(ctx context.Context, j Job, trigger string) (Job, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Job{}, err
@@ -176,9 +183,22 @@ func (s *Store) enqueue(ctx context.Context, j Job, automatic bool) (Job, error)
 	if err = lockRepository(ctx, tx, j.Repository); err != nil {
 		return Job{}, err
 	}
-	trigger := "api"
-	if automatic {
-		trigger = "poll"
+	// A redelivery returns its durable result even if that job now requires
+	// inspection. It never creates new work or clears an inspection barrier.
+	existing, err := scanJob(tx.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM git_compose_jobs WHERE id=$1", j.ID))
+	if err == nil {
+		if existing.Repository != j.Repository || existing.Composition != j.Composition || existing.Action != j.Action || existing.Revision != j.Revision || existing.Expected != j.Expected || existing.Trigger != trigger || existing.RequestDigest != j.RequestDigest {
+			if trigger == "webhook" {
+				return Job{}, ErrEventConflict
+			}
+			return Job{}, ErrBusy
+		}
+		return existing, tx.Commit()
+	}
+	if !errors.Is(err, ErrNotFound) {
+		return Job{}, err
+	}
+	if trigger != "api" {
 		var blocked bool
 		err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM git_compose_jobs
  WHERE repository=$1 AND state='needs_inspection' AND inspection_version='')`, j.Repository).Scan(&blocked)
@@ -189,8 +209,8 @@ func (s *Store) enqueue(ctx context.Context, j Job, automatic bool) (Job, error)
 			return Job{}, ErrInspectionRequired
 		}
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO git_compose_jobs (id,repository,composition,action,revision,expected,state,trigger)
- VALUES ($1,$2,$3,$4,$5,$6,'queued',$7) ON CONFLICT (id) DO NOTHING`, j.ID, j.Repository, j.Composition, j.Action, j.Revision, j.Expected, trigger)
+	_, err = tx.ExecContext(ctx, `INSERT INTO git_compose_jobs (id,repository,composition,action,revision,expected,state,trigger,request_digest)
+ VALUES ($1,$2,$3,$4,$5,$6,'queued',$7,$8) ON CONFLICT (id) DO NOTHING`, j.ID, j.Repository, j.Composition, j.Action, j.Revision, j.Expected, trigger, j.RequestDigest)
 	if err != nil {
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) && pg.Code == "23505" {
@@ -198,9 +218,12 @@ func (s *Store) enqueue(ctx context.Context, j Job, automatic bool) (Job, error)
 		}
 		return Job{}, err
 	}
-	existing, err := scanJob(tx.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM git_compose_jobs WHERE id=$1", j.ID))
-	if err == nil && (existing.Repository != j.Repository || existing.Composition != j.Composition || existing.Action != j.Action || existing.Revision != j.Revision || existing.Expected != j.Expected || existing.Trigger != trigger) {
+	existing, err = scanJob(tx.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM git_compose_jobs WHERE id=$1", j.ID))
+	if err == nil && (existing.Repository != j.Repository || existing.Composition != j.Composition || existing.Action != j.Action || existing.Revision != j.Revision || existing.Expected != j.Expected || existing.Trigger != trigger || existing.RequestDigest != j.RequestDigest) {
 		err = ErrBusy
+		if trigger == "webhook" {
+			err = ErrEventConflict
+		}
 	}
 	if err == nil {
 		err = tx.Commit()

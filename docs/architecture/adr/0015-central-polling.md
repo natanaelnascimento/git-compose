@@ -59,7 +59,8 @@ conservador; este incremento permite repetir apenas uma leitura inicial comprova
 ## Alternativas e consequências
 
 Um `watch` como subprocesso contornaria a fila e duplicaria operação. Agendar por
-webhook não cobre eventos perdidos; eventos continuam incremento futuro. Persistir
+webhook não cobre eventos perdidos; eventos foram acrescentados posteriormente
+no [ADR-0016](0016-gitlab-webhooks.md). Persistir
 temporizadores, criar múltiplos workers ou prometer justiça estrita entre scopes
 não é necessário para esta instância única; sob carga há atrasos sem SLA.
 

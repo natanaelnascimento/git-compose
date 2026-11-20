@@ -4,6 +4,11 @@ polling:
   interval: 30s
   maxBackoff: 5m
   jitter: 0.2
+# Opcional: configure gitlab no catálogo e injete a variável no app do Compose.
+# gitlabWebhooks:
+#   - repository: financeiro
+#     projectID: 42
+#     tokenEnvironment: GIT_COMPOSE_FINANCEIRO_WEBHOOK_TOKEN
 installation: /etc/git-compose/installation.yaml
 listen: 0.0.0.0:8080
 databaseEnvironment: GIT_COMPOSE_DATABASE_URL
