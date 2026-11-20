@@ -23,7 +23,7 @@ func Work(ctx context.Context, store queue, engine executor) error {
 			return nil
 		}
 		job, err := store.Claim(ctx)
-		if errors.Is(err, ErrNotFound) {
+		if errors.Is(err, ErrNotFound) || errors.Is(err, ErrCapacity) {
 			select {
 			case <-ctx.Done():
 				return nil

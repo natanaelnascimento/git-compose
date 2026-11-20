@@ -36,6 +36,8 @@ type Settings struct {
 	Scopes              []Scope             `yaml:"scopes"`
 	Polling             *PollingSettings    `yaml:"polling"`
 	GitLabWebhooks      []GitLabWebhook     `yaml:"gitlabWebhooks"`
+	Retention           *RetentionSettings  `yaml:"retention"`
+	Capacity            CapacitySettings    `yaml:"capacity"`
 	Installation        config.Installation `yaml:"-"`
 	DatabaseURL         string              `yaml:"-"`
 	Token               string              `yaml:"-"`
@@ -101,6 +103,9 @@ func LoadSettings(path string) (Settings, error) {
 		if _, err := s.Polling.Options(); err != nil {
 			return s, err
 		}
+	}
+	if err := s.validateMaintenance(); err != nil {
+		return s, err
 	}
 	envName := regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	if s.SchemaVersion != 1 || s.InstallationPath == "" || !envName.MatchString(s.DatabaseEnvironment) || !envName.MatchString(s.TokenEnvironment) || s.TimeoutSeconds < 1 || s.TimeoutSeconds > 3600 || len(s.Scopes) == 0 {

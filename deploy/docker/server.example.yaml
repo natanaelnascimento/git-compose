@@ -14,6 +14,15 @@ listen: 0.0.0.0:8080
 databaseEnvironment: GIT_COMPOSE_DATABASE_URL
 tokenEnvironment: GIT_COMPOSE_API_TOKEN
 timeoutSeconds: 300
+# Retenção/capacidade opcionais; reinicie após configurar.
+# retention:
+#   enabled: true
+#   keepFor: 168h
+#   interval: 1h
+#   batchSize: 100
+# capacity:
+#   maxStateBytes: 10737418240
+#   maxResultBytes: 1073741824
 scopes:
   - repository: financeiro
     composition: hml-01-financeiro

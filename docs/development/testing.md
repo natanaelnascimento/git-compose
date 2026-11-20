@@ -115,3 +115,11 @@ modo manual/automático canônico e fontes/checkout intactos. Não valida entreg
 headers, políticas de retry ou ACL de GitLab real; o operador deve verificar esse
 contrato antes da exposição. Eventos recusados por ocupação precisam de reentrega
 ou cobertura por polling.
+
+Retenção operacional: testes PostgreSQL 17/Git bare verificam migração v3→v4,
+compactação de resultados e remoção de execuções prontas sem alterar refs/árvores,
+preservação de conflitos/falhas/ativos/scopes não autorizados, reentrega API/webhook
+após compactação e restart, limites de JSON/estado e recuperação de admissão. Testes
+de filesystem verificam marcador por job, ID inválido, symlinks, repetição de limpeza,
+legados preservados, medição sem seguir links, cancelamento e inspeção sem acúmulo
+de workspaces. Configuração opt-in e HTTP 503 são cobertos pela suíte padrão.

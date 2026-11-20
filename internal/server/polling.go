@@ -56,7 +56,7 @@ func Poll(ctx context.Context, settings Settings, store pollStore) error {
 
 func pollRound(ctx context.Context, store pollStore, scope Scope) (polling.Result, error) {
 	j, err := store.EnqueuePoll(ctx, Job{ID: "poll-" + rand.Text(), Repository: scope.Repository, Composition: scope.Composition})
-	if errors.Is(err, ErrBusy) || errors.Is(err, ErrInspectionRequired) {
+	if errors.Is(err, ErrBusy) || errors.Is(err, ErrInspectionRequired) || errors.Is(err, ErrCapacity) {
 		// An unresolved job is durable: even a restart or another scope on this
 		// repository cannot bypass it. Recheck SQL later without touching Git.
 		return polling.Result{Continue: true}, nil

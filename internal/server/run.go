@@ -19,6 +19,7 @@ func Run(ctx context.Context, s Settings) error {
 		return err
 	}
 	defer store.Close()
+	store.capacity, store.stateDirectory = s.Capacity, s.Installation.StateDirectory
 	engine := Engine{Settings: s}
 	for _, scope := range s.Scopes {
 		if _, err = engine.Inspect(ctx, scope); err != nil {
@@ -37,7 +38,9 @@ func Run(ctx context.Context, s Settings) error {
 		WriteTimeout: s.Timeout() + 5*time.Second, IdleTimeout: 30 * time.Second,
 		MaxHeaderBytes: 16 << 10,
 	}
-	errorsCh := make(chan error, 4)
+	errorsCh := make(chan error, 5)
+	maintenanceDone := make(chan struct{})
+	go func() { defer close(maintenanceDone); errorsCh <- Maintain(ctx, s, store) }()
 	workerDone := make(chan struct{})
 	go func() { defer close(workerDone); err := Work(ctx, store, engine); errorsCh <- err }()
 	go func() { errorsCh <- httpServer.Serve(listener) }()
@@ -76,6 +79,7 @@ func Run(ctx context.Context, s Settings) error {
 	<-workerDone
 	<-pollingDone
 	<-monitorDone
+	<-maintenanceDone
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("servidor interrompido; inspecione operações pendentes")
 	}

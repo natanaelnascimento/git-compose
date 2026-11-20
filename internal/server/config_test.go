@@ -32,6 +32,13 @@ func TestSettingsSecretsScopesAndRelativePaths(t *testing.T) {
 	if s.Polling != nil {
 		t.Fatal("polling enabled by default")
 	}
+	if s.Retention != nil || s.Capacity != (CapacitySettings{}) {
+		t.Fatal("maintenance enabled by default")
+	}
+	s, err = load(original + "retention:\n  enabled: true\n  keepFor: 48h\n  interval: 5m\n  batchSize: 10\ncapacity:\n  maxStateBytes: 1048576\n  maxResultBytes: 1024\n")
+	if err != nil || s.Retention == nil || !s.Retention.Enabled || s.Capacity.MaxStateBytes != 1048576 || s.Capacity.MaxResultBytes != 1024 {
+		t.Fatal("maintenance settings", err)
+	}
 	s, err = load(original + "polling:\n  enabled: true\n  jitter: 0\n")
 	if err != nil || s.Polling == nil || !s.Polling.Enabled {
 		t.Fatalf("polling config: %+v %v", s, err)
@@ -50,6 +57,11 @@ func TestSettingsSecretsScopesAndRelativePaths(t *testing.T) {
 		original + "polling:\n  interval: 1m\n  maxBackoff: 30s\n",
 		original + "polling:\n  jitter: .nan\n",
 		original + "polling:\n  jitter: 1\n",
+		original + "retention:\n  keepFor: 0s\n",
+		original + "retention:\n  interval: 10s\n",
+		original + "retention:\n  batchSize: -1\n",
+		original + "capacity:\n  maxStateBytes: -1\n",
+		original + "capacity:\n  maxResultBytes: -1\n",
 	} {
 		_, err := load(data)
 		if err == nil {

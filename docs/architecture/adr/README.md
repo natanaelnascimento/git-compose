@@ -1,6 +1,6 @@
 # Decisões arquiteturais
 
-Um ADR **aceito** registra uma direção estabelecida, não comprova por si só uma funcionalidade pronta. Os ADRs 0006–0016 registram os escopos local, compartilhado, de reconciliação finita/contínua e de promoção automática e do servidor inicial implementados. Detalhes ainda não fechados aparecem nas consequências e no [registro de pendências](../pending-decisions.md). Propostas não devem ser promovidas a decisões apenas porque um exemplo as utiliza.
+Um ADR **aceito** registra uma direção estabelecida, não comprova por si só uma funcionalidade pronta. Os ADRs 0006–0017 registram os escopos local, compartilhado, de reconciliação finita/contínua e de promoção automática e do servidor inicial implementados. Detalhes ainda não fechados aparecem nas consequências e no [registro de pendências](../pending-decisions.md). Propostas não devem ser promovidas a decisões apenas porque um exemplo as utiliza.
 
 | ADR | Decisão | Status |
 | --- | --- | --- |
@@ -20,5 +20,6 @@ Um ADR **aceito** registra uma direção estabelecida, não comprova por si só 
 | [0014](0014-optional-server.md) | API autenticada, fila PostgreSQL, worker, recuperação conservadora e Docker Compose | Aceito e implementado no primeiro incremento da etapa 4 |
 | [0015](0015-central-polling.md) | Polling central opt-in, fila compartilhada e reconhecimento durável de inspeção | Aceito e implementado no segundo incremento da etapa 4 |
 | [0016](0016-gitlab-webhooks.md) | Webhooks GitLab autenticados, deduplicados e limitados a avisos pela fila existente | Aceito e implementado no terceiro incremento da etapa 4 |
+| [0017](0017-operational-retention.md) | Retenção opt-in de resultados/workspaces prontos, idempotência permanente e limites operacionais | Aceito e implementado no quarto incremento da etapa 4 |
 
 Data de registro: 2026-11-04. Para uma nova decisão, documentar contexto, alternativas relevantes, decisão, consequências e critérios que permitam revisá-la. Se uma decisão for substituída, manter o ADR anterior e apontar seu sucessor.

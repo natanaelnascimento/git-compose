@@ -17,6 +17,15 @@ polling:
 #   - repository: financeiro
 #     projectID: 42
 #     tokenEnvironment: GIT_COMPOSE_FINANCEIRO_WEBHOOK_TOKEN
+# Retenção e capacidade são opcionais; consulte docs/deployment/server.md.
+# retention:
+#   enabled: true
+#   keepFor: 168h
+#   interval: 1h
+#   batchSize: 100
+# capacity:
+#   maxStateBytes: 10737418240  # 10 GiB lógicos; zero desabilita
+#   maxResultBytes: 1073741824 # 1 GiB de JSON SQL; zero desabilita
 # O token de operador dá acesso apenas aos escopos abaixo.
 # O destino deve corresponder à definição canônica no Git.
 scopes:
