@@ -123,3 +123,12 @@ após compactação e restart, limites de JSON/estado e recuperação de admiss�
 de filesystem verificam marcador por job, ID inválido, symlinks, repetição de limpeza,
 legados preservados, medição sem seguir links, cancelamento e inspeção sem acúmulo
 de workspaces. Configuração opt-in e HTTP 503 são cobertos pela suíte padrão.
+
+Backup/restauração: PostgreSQL 17 e Git bare verificam captura offline, schema v4/v5,
+restauração em outro schema vazio, bloqueio de destinos existentes, preservação de
+identidades API/webhook (incluindo resultados compactados), queued/running sem
+replay, barreira durável após restart e reconhecimento somente com SHA atual.
+Bundles SHA-1/SHA-256 preservam árvores e checkpoints mesmo sem remoto original.
+Testes locais conferem checksum, corrupção, cancelamento, symlinks sem travessia,
+recusa de sobreposição/sobrescrita e marcador de restauração incompleta.
+Não validam PITR, falha física durante fsync, armazenamento externo nem GitLab real.

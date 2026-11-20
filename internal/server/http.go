@@ -22,6 +22,8 @@ type jobStore interface {
 	Acknowledge(context.Context, string, string) (Job, error)
 	List(context.Context, string, string, bool) ([]Job, error)
 	EnqueueWebhook(context.Context, Job) (Job, error)
+	Recovery(context.Context, Scope) (Recovery, error)
+	AcknowledgeRecovery(context.Context, Scope, string) (Recovery, error)
 }
 
 type inspector interface {
@@ -55,6 +57,64 @@ func Handler(ctx context.Context, s Settings, store jobStore, engine inspector) 
 		writeJSON(w, 200, map[string]string{"status": "ready"})
 	})
 	api := http.NewServeMux()
+	api.HandleFunc("GET /v1/repositories/{repository}/compositions/{composition}/recovery", func(w http.ResponseWriter, r *http.Request) {
+		scope, ok := s.scope(r.PathValue("repository"), r.PathValue("composition"))
+		if !ok {
+			httpFailure(w, 404, "scope_not_found")
+			return
+		}
+		recovery, err := store.Recovery(r.Context(), scope)
+		if errors.Is(err, ErrNotFound) {
+			writeJSON(w, 200, map[string]bool{"required": false})
+			return
+		}
+		if err != nil {
+			httpFailure(w, 503, "database_unavailable")
+			return
+		}
+		writeJSON(w, 200, recovery)
+	})
+	api.HandleFunc("POST /v1/repositories/{repository}/compositions/{composition}/recovery/acknowledge", func(w http.ResponseWriter, r *http.Request) {
+		scope, ok := s.scope(r.PathValue("repository"), r.PathValue("composition"))
+		if !ok {
+			httpFailure(w, 404, "scope_not_found")
+			return
+		}
+		contentType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if contentType != "application/json" {
+			httpFailure(w, 415, "json_required")
+			return
+		}
+		var body *struct {
+			Expected string `json:"expected"`
+		}
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+		decoder.DisallowUnknownFields()
+		var extra any
+		if decoder.Decode(&body) != nil || body == nil || decoder.Decode(&extra) != io.EOF || !composition.ValidObjectID(body.Expected) {
+			httpFailure(w, 400, "invalid_inspection")
+			return
+		}
+		observed, err := engine.Inspect(r.Context(), scope)
+		if err != nil {
+			httpFailure(w, 503, "remote_unavailable_or_scope_changed")
+			return
+		}
+		if observed.Version != body.Expected {
+			httpFailure(w, 409, "stale_inspection")
+			return
+		}
+		recovery, err := store.AcknowledgeRecovery(r.Context(), scope, observed.Version)
+		if errors.Is(err, ErrBusy) {
+			httpFailure(w, 409, "recovery_conflict")
+			return
+		}
+		if err != nil {
+			httpFailure(w, 503, "database_unavailable")
+			return
+		}
+		writeJSON(w, 200, recovery)
+	})
 	api.HandleFunc("GET /v1/scopes", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.Scopes) })
 	api.HandleFunc("GET /v1/repositories/{repository}/compositions/{composition}/jobs", func(w http.ResponseWriter, r *http.Request) {
 		scope, ok := s.scope(r.PathValue("repository"), r.PathValue("composition"))
@@ -120,6 +180,10 @@ func Handler(ctx context.Context, s Settings, store jobStore, engine inspector) 
 			return
 		}
 		job, err := store.Enqueue(r.Context(), Job{ID: id, Repository: scope.Repository, Composition: scope.Composition, Action: action, Revision: body.Revision, Expected: body.Expected})
+		if errors.Is(err, ErrInspectionRequired) {
+			httpFailure(w, 409, "inspection_required")
+			return
+		}
 		if errors.Is(err, ErrCapacity) {
 			httpFailure(w, 503, "capacity_exceeded")
 			return

@@ -5,7 +5,7 @@
 ```text
 cmd/git-compose/               Entrada da CLI, flags e composição de dependências
 cmd/git-compose-server/        Entrada do servidor opcional
-internal/server/               API/webhooks net/http, adaptador SQL/pgx, fila, polling e worker
+internal/server/               API/webhooks net/http, adaptador SQL/pgx, fila, polling, worker e backup/restauração offline
 internal/composition/          Domínio, snapshot, revisão, resolução e promoção manual/automática opt-in
 internal/gitcli/               Processos Git, merges isolados, controle e push atômico/CAS
 internal/gitlab/               Leitura opcional de metadados MR, sem escrita ou política de remoção

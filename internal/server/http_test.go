@@ -12,6 +12,13 @@ import (
 
 type unavailableStore struct{}
 
+func (unavailableStore) Recovery(context.Context, Scope) (Recovery, error) {
+	panic("must not read recovery")
+}
+func (unavailableStore) AcknowledgeRecovery(context.Context, Scope, string) (Recovery, error) {
+	panic("must not acknowledge recovery")
+}
+
 func (unavailableStore) Ping(context.Context) error                       { return fmt.Errorf("private-database-password") }
 func (unavailableStore) Enqueue(context.Context, Job) (Job, error)        { panic("must not enqueue") }
 func (unavailableStore) EnqueueWebhook(context.Context, Job) (Job, error) { panic("must not enqueue") }
@@ -34,6 +41,8 @@ func TestHTTPAuthenticationAndUnavailableDatabase(t *testing.T) {
 		{"/v1/scopes", "", "", 401}, {"/v1/scopes", "wrong", "", 401},
 		{"/v1/scopes", s.Token, "https://example.com", 403}, {"/v1/scopes", s.Token, "", 503},
 		{"/v1/jobs/job-123456789012/acknowledge", "", "", 401},
+		{"/v1/repositories/app/compositions/hml/recovery", "", "", 401},
+		{"/v1/repositories/app/compositions/hml/recovery/acknowledge", "", "", 401},
 	} {
 		r := httptest.NewRequest("GET", test.path, nil)
 		if test.token != "" {
@@ -94,6 +103,10 @@ func TestHTTPRejectsUnscopedAndInvalidMutations(t *testing.T) {
 		{"/v1/jobs/job-123456789012/acknowledge", "{}", "", "application/json", 400},
 		{"/v1/jobs/job-123456789012/acknowledge", `{"expected":"bad","remote":"x"}`, "", "application/json", 400},
 		{"/v1/jobs/job-123456789012/acknowledge", "{}", "", "text/plain", 415},
+		{"/v1/repositories/other/compositions/hml/recovery/acknowledge", "{}", "", "application/json", 404},
+		{"/v1/repositories/app/compositions/hml/recovery/acknowledge", "{}", "", "application/json", 400},
+		{"/v1/repositories/app/compositions/hml/recovery/acknowledge", `{"expected":"bad","remote":"x"}`, "", "application/json", 400},
+		{"/v1/repositories/app/compositions/hml/recovery/acknowledge", "{}", "", "text/plain", 415},
 	} {
 		req := httptest.NewRequest("POST", test.path, strings.NewReader(test.body))
 		req.Header.Set("Authorization", "Bearer "+s.Token)

@@ -6,10 +6,15 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"time"
 )
 
 func Run(ctx context.Context, s Settings) error {
+	if _, err := os.Lstat(filepath.Join(s.Installation.StateDirectory, ".restore-incomplete")); !os.IsNotExist(err) {
+		return fmt.Errorf("restauração incompleta; inspecione SQL e estado antes de iniciar")
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	startup, stop := context.WithTimeout(ctx, 30*time.Second)

@@ -46,6 +46,8 @@ Inspeção consulta o Git; uma falha remota não fornece cache como se fosse atu
 | POST `/v1/repositories/{repo}/compositions/{id}/promote` | Enfileira promoção; corpo `{"revision":"ID","expected":"SHA_DO_CONTROLE"}` |
 | GET `/v1/jobs/{id}` | Estado e resultado durável do pedido |
 | GET `/v1/repositories/{repo}/compositions/{id}/jobs` | Até 50 jobs recentes, sem resultados; `?state=needs_inspection` lista até 50 pendências não reconhecidas, mais antigas primeiro |
+| GET `/v1/repositories/{repo}/compositions/{id}/recovery` | Barreira após restauração; ausência retorna `{"required":false}` |
+| POST `/v1/repositories/{repo}/compositions/{id}/recovery/acknowledge` | Libera a barreira do scope após inspeção do Git atual com `{"expected":"SHA_ATUAL_DO_CONTROLE"}` |
 | POST `/v1/jobs/{id}/acknowledge` | Reconhece inspeção com corpo `{"expected":"SHA_ATUAL_DO_CONTROLE"}`; não repete o job |
 
 POST de reconcile/promote exige JSON e `Idempotency-Key`: ID único de 16–100 caracteres (letras/números,
@@ -83,12 +85,12 @@ resposta perdida. Reconciliações identificam a execução em `result.runId`.
 
 ## Startup, restart e indisponibilidade
 
-Schema v4 preserva os jobs, a origem e o reconhecimento de inspeção existentes e
-acrescenta `result_compacted` para distinguir resultados resumidos pela retenção. A migração preserva hashes de webhook, chaves de idempotência e reconhecimentos de inspeção. Faça backup antes de atualizar; não há downgrade e o binário anterior
+Schema v5 preserva os jobs, a origem e o reconhecimento de inspeção existentes e
+mantém `result_compacted` para distinguir resultados resumidos e acrescenta barreiras duráveis de restauração em `git_compose_recovery`. A migração preserva hashes de webhook, chaves de idempotência e reconhecimentos de inspeção. Faça backup antes de atualizar; não há downgrade e o binário anterior
 recusa esse schema. A versão do YAML permanece 1.
 
-O app obtém um advisory lock de sessão exclusivo por banco, inicializa schema v4
-ou migra v1/v2/v3→v4 numa transação e valida acesso às composições/destinos no Git antes de abrir HTTP.
+O app obtém um advisory lock de sessão exclusivo por banco, inicializa schema v5
+ou migra v1/v2/v3/v4→v5 numa transação e valida acesso às composições/destinos no Git antes de abrir HTTP.
 Uma segunda instância ou schema incompatível impede startup. O lock é monitorado
 a cada segundo; perda da conexão cancela o servidor e os processos Git.
 
@@ -119,7 +121,7 @@ da versão 17, preserve catálogo/configuração e segredos em canal protegido, 
 mantenha backup independente das refs de controle, tags de revisão e objetos Git.
 Retenha relatórios/workspaces de resoluções pendentes. Ao restaurar, inicie uma única
 instância, inspecione jobs interrompidos e compare Git antes de novas escritas.
-Ainda não há automação de backup/restore. Retenção operacional é opt-in e não substitui backups.
+Os comandos de [backup/restauração offline](#backup-e-restauração-offline) automatizam a captura e a importação dos dados do aplicativo, estado e bundles. Agendamento, armazenamento externo e backups completos do PostgreSQL/provedor permanecem responsabilidade operacional. Retenção operacional é opt-in e não substitui backups.
 
 ## Polling central opt-in
 
@@ -299,3 +301,87 @@ banco/estado gerenciado, sem repetir operações Git. A limpeza pode ser retomad
 restart se foi interrompida entre filesystem e SQL. Um diretório vazio residual é
 possível se o processo morrer na última etapa. Retenção não automatiza backup,
 restore, VACUUM FULL ou coleta de revisões Git; conserve os backups independentes.
+
+## Backup e restauração offline
+
+O [ADR-0018](../architecture/adr/0018-operational-backup-restore.md) define o
+formato e os limites. Requer o binário do servidor e Git; não precisa de `pg_dump`
+nem de ferramentas PostgreSQL adicionais. `--verify-backup` dispensa configuração,
+banco e acesso ao remoto original. Os demais comandos usam o mesmo YAML e variáveis
+do servidor. Interrupção por Ctrl+C cancela o trabalho; erro retorna 1, opções ou
+configuração inválidas retornam 2. Não há agendamento embutido.
+
+1. Pare o servidor e qualquer CLI/runner que use seu `stateDirectory`. Suspenda
+   produtores de eventos e pedidos durante a captura/restauração. O comando obtém
+   o mesmo lock PostgreSQL do serviço e recusa servidor ativo. Esse lock não impede
+   outra instalação de alterar Git nem uma CLI de escrever arquivos; não modifique
+   os diretórios durante a operação.
+2. Use estado gerenciado já inicializado e um diretório de backup **inexistente**,
+   fora do estado. Crie o diretório pai antes e execute:
+
+   ```sh
+   mkdir -p backups
+   ./bin/git-compose-server --config server.local.yaml --backup backups/captura-01
+   ./bin/git-compose-server --verify-backup backups/captura-01
+   ```
+
+   O backup contém `jobs.jsonl` (todas as identidades, resultados e evidências SQL),
+   `state/` (incluindo conflitos e resoluções locais), `server.yaml`,
+   `installation.yaml`, `repository-N.bundle` e `manifest.json`. O manifesto é
+   escrito por último e limitado a 1 MiB; sua ausência indica captura incompleta.
+   O diretório é privado; arquivos são privados, preservando execução do dono quando
+   necessária. Não há compressão, criptografia, assinatura ou envio externo. Proteja
+   e verifique novamente a cópia após transportá-la; o checksum não autentica origem.
+   Código, relatórios e estado podem conter dados sensíveis. Segredos resolvidos de
+   ambiente não entram nos YAMLs; preserve-os num canal separado.
+3. Para restaurar, prepare um banco/schema dedicado vazio e um caminho de estado
+   **inexistente**, cujo pai já exista. Copie os YAMLs arquivados para configurações
+   de recuperação e ajuste `installation`, `stateDirectory`, bind e referências de
+   segredos. Preserve aliases, scopes, destinos e remotos do manifesto. A URL de
+   banco vem da variável configurada e deve apontar para o novo destino. Os YAMLs
+   arquivados nunca são carregados automaticamente pelo comando:
+
+   ```sh
+   ./bin/git-compose-server --config server.restore.yaml --restore backups/captura-01
+   ./bin/git-compose-server --config server.restore.yaml
+   ```
+
+   A importação é lógica, com schema fornecido pelo binário. Não restaura roles,
+   grants, extensões, tabelas externas ou WAL. O schema de origem pode ser v4/v5;
+   o destino será v5. Não há downgrade. Não use esse comando sobre dados existentes.
+4. Com a API no ar, inspecione cada composição pelo endpoint canônico e compare
+   controle, publicações, revisões e resultados posteriores ao corte. Consulte
+   GET `/v1/repositories/{repo}/compositions/{id}/recovery`. Uma resposta com
+   `backupId` e sem `inspectionVersion` indica barreira ainda pendente. Novas
+   operações retornam 409 `inspection_required`; polling e worker aguardam.
+   Reentregas de IDs presentes no backup continuam consultáveis sem execução.
+5. Após reconciliar o intervalo perdido com o Git e os emissores, envie POST
+   `/v1/repositories/{repo}/compositions/{id}/recovery/acknowledge`, autenticado
+   como operador, JSON `{"expected":"SHA_ATUAL_DO_CONTROLE"}`. SHA obsoleto retorna
+   409 `stale_inspection`. Todos os scopes históricos do alias precisam de
+   reconhecimento; reintroduza na allowlist um scope antigo quando necessário.
+   Jobs queued/running do backup viraram `needs_inspection` e não voltam à fila.
+   Reconheça suas pendências pelo endpoint de jobs quando apropriado; só depois
+   decida novos pedidos com chaves novas. Isso permite retomada do polling sem
+   repetir a fila anterior.
+
+A restauração não escreve refs remotas nem exige que o remoto tenha regredido ao
+backup. Uma publicação posterior continua preservada. Bundles fornecem controle,
+revisões/checkpoints e destinos gerenciados com seus objetos; não cobrem branches
+alheias, LFS ou o repositório inteiro. Verifique-os sem acesso ao remoto com
+`--verify-backup`; recuperar o próprio Git é procedimento manual independente, com
+inspeção e controle de concorrência. Nunca use `push --mirror` como restauração
+operacional automática.
+
+Identidades admitidas **depois** da captura não existem na cópia. A barreira exige
+resolver esse intervalo e suspender reentregas antigas antes de liberar tráfego;
+não há garantia de idempotência para IDs não recuperados. Não restaure um dump SQL
+por fora do comando esperando que essas barreiras sejam instaladas automaticamente.
+
+Falha ou queda pode deixar diretórios incompletos. `.restore-incomplete` impede
+startup e só é removido depois de confirmar o commit SQL. Conserve os destinos
+parciais para inspeção, verifique o banco e repita a recuperação em **novos destinos
+vazios**. Não remova o marcador nem apague dados operacionais para forçar startup.
+Checksum, snapshots e bundles não tornam SQL/filesystem/Git uma captura atômica;
+backups físicos, PITR, fsync coordenado, agendamento e armazenamento externo
+continuam fora deste incremento.

@@ -49,28 +49,18 @@ type Store struct {
 // The dedicated connection owns the single-service lock until shutdown. Another
 // instance cannot migrate or recover jobs while this process owns the database.
 func OpenStore(ctx context.Context, url string) (*Store, error) {
-	db, err := sql.Open("pgx", url)
+	s, err := openLockedStore(ctx, url)
 	if err != nil {
-		return nil, fmt.Errorf("configuração PostgreSQL inválida")
+		return nil, err
 	}
-	db.SetMaxOpenConns(5)
-	db.SetMaxIdleConns(5)
-	s := &Store{db: db}
+	db := s.db
 	var tx *sql.Tx
 	fail := func() (*Store, error) {
 		if tx != nil {
 			_ = tx.Rollback()
 		}
 		s.Close()
-		return nil, fmt.Errorf("PostgreSQL indisponível, schema incompatível ou servidor já ativo")
-	}
-	s.lock, err = db.Conn(ctx)
-	if err != nil {
-		return fail()
-	}
-	var locked bool
-	if s.lock.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(1734961817)").Scan(&locked) != nil || !locked {
-		return fail()
+		return nil, fmt.Errorf("PostgreSQL indisponível ou schema incompatível")
 	}
 	tx, err = db.BeginTx(ctx, nil)
 	if err != nil {
@@ -84,7 +74,7 @@ func OpenStore(ctx context.Context, url string) (*Store, error) {
 	}
 	var version int
 	if exists {
-		if tx.QueryRowContext(ctx, "SELECT version FROM git_compose_schema WHERE singleton").Scan(&version) != nil || (version < 1 || version > 4) {
+		if tx.QueryRowContext(ctx, "SELECT version FROM git_compose_schema WHERE singleton").Scan(&version) != nil || (version < 1 || version > 5) {
 			return fail()
 		}
 	}
@@ -96,6 +86,30 @@ func OpenStore(ctx context.Context, url string) (*Store, error) {
 		return fail()
 	}
 	if tx.Commit() != nil {
+		return fail()
+	}
+	return s, nil
+}
+
+// Maintenance takes the same lock without migrating or recovering any jobs.
+func openLockedStore(ctx context.Context, url string) (*Store, error) {
+	db, err := sql.Open("pgx", url)
+	if err != nil {
+		return nil, fmt.Errorf("configuração PostgreSQL inválida")
+	}
+	db.SetMaxOpenConns(5)
+	db.SetMaxIdleConns(5)
+	s := &Store{db: db}
+	fail := func() (*Store, error) {
+		s.Close()
+		return nil, fmt.Errorf("PostgreSQL indisponível, schema incompatível ou servidor já ativo")
+	}
+	s.lock, err = db.Conn(ctx)
+	if err != nil {
+		return fail()
+	}
+	var locked bool
+	if s.lock.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(1734961817)").Scan(&locked) != nil || !locked {
 		return fail()
 	}
 	return s, nil
@@ -202,6 +216,13 @@ func (s *Store) enqueue(ctx context.Context, j Job, trigger string) (Job, error)
 	if !errors.Is(err, ErrNotFound) {
 		return Job{}, err
 	}
+	var recovering bool
+	if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM git_compose_recovery WHERE repository=$1 AND inspection_version='')", j.Repository).Scan(&recovering); err != nil {
+		return Job{}, err
+	}
+	if recovering {
+		return Job{}, ErrInspectionRequired
+	}
 	if err = s.checkCapacity(ctx, tx); err != nil {
 		return Job{}, err
 	}
@@ -284,7 +305,9 @@ func (s *Store) Claim(ctx context.Context) (Job, error) {
 		}
 	}
 	return scanJob(s.db.QueryRowContext(ctx, `UPDATE git_compose_jobs SET state='running', updated_at=now()
- WHERE id=(SELECT id FROM git_compose_jobs WHERE state='queued' ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
+ WHERE id=(SELECT id FROM git_compose_jobs j WHERE state='queued'
+ AND NOT EXISTS(SELECT 1 FROM git_compose_recovery r WHERE r.repository=j.repository AND r.inspection_version='')
+ ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
  RETURNING `+jobColumns))
 }
 
